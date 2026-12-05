@@ -254,3 +254,27 @@ test('each column resize handle controls its own column', async () => {
 	});
 	expect(new Set(columns.map((c) => c.id)).size).toBe(2);
 });
+
+test('a right-click in an earlier column opens its folder', async () => {
+	const { screen, root, entry } = await mount({ view: 'columns', path: '/docs' });
+	const docs = screen.getByRole('group', { name: 'Folder /docs', exact: true });
+	await expect.element(docs).toBeInTheDocument();
+	await userEvent.click(await entry('/a.txt'), { button: 'right' });
+	await expect.element(docs).not.toBeInTheDocument();
+	expect(root.querySelectorAll('[role="group"][aria-label^="Folder"]').length).toBe(0);
+});
+
+test('a folder opened from a resized column is as wide as it', async () => {
+	const { screen, entry } = await mount({ view: 'columns', tree: { src: { 'a.ts': '' } } });
+	const first = screen.getByRole('group', { name: '/', exact: true }).element();
+	const handle = first.querySelector<HTMLElement>('[role="separator"]');
+	if (!handle) throw new Error('no handle');
+	const before = first.getBoundingClientRect().width;
+	handle.focus();
+	await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+	await expect.poll(() => first.getBoundingClientRect().width).toBeGreaterThan(before);
+	await userEvent.click(await entry('/src'));
+	const second = screen.getByRole('group', { name: 'Folder /src', exact: true });
+	await expect.element(second).toBeInTheDocument();
+	expect(second.element().getBoundingClientRect().width).toBe(first.getBoundingClientRect().width);
+});

@@ -42,7 +42,7 @@ In the tree, a string or `Uint8Array` is a file and an object is a directory. Th
 
 ### Views, path, selection and search
 
-`view`, `path`, `selected` and `query` are bindable. Clicks work as in Finder: a click selects, a double-click or Enter opens. A folder opens in place, a file goes to `onopen`. In the columns view a click on a folder already opens it as the next column. A click from the keyboard (Space) or a screen reader has no double-click to follow, so it opens.
+`view`, `path`, `selected` and `query` are bindable. Clicks work as in Finder: a click selects, a double-click or Enter opens. A folder opens in place, a file goes to `onopen`. In the columns view a click on a folder already opens it as the next column, and a right-click in a column opens that column's folder, so a context menu around the Finder (New folder…) can act on `path`. A click from the keyboard (Space) or a screen reader has no double-click to follow, so it opens.
 
 The arrow keys move focus to the nearest entry in that direction on screen, in every view and in search results, and follow the layout under `dir="rtl"`. They move focus only: `selected` stays where it was. An arrow with Shift, Alt, Ctrl or Meta held is left alone.
 
@@ -184,7 +184,7 @@ interface FinderEntry {
 }
 ```
 
-Drag a column's right edge to resize it, as in Finder; hold Option to resize every column at once, and double-click the edge to go back to `--finder-column-width`. From the keyboard, the edge is a separator: Left and Right arrows change the width, Enter resets it. Widths last while the Finder is mounted.
+Drag a column's right edge to resize it, as in Finder; hold Option to resize every column at once, and double-click the edge to undo it. A column without a dragged width takes the width of the one before it (the first one `--finder-column-width`), so a folder opened from a widened column is just as wide. From the keyboard, the edge is a separator: Left and Right arrows change the width, Enter resets it. Widths last while the Finder is mounted.
 
 Listing happens in the browser only: during server rendering the Finder shows its loading skeleton. A directory that comes back into view (you return to it, or its column reappears) lists again in the background while its old entries stay on screen.
 

@@ -21,7 +21,7 @@ export const API: {
 			[
 				'path (bindable)',
 				'string',
-				'The open directory. Defaults to root. Opening a folder writes it back; assigning it navigates.'
+				'The open directory. Defaults to root. Opening a folder writes it back; assigning it navigates. In the columns view a right-click in a column opens its folder first, so a context menu wrapped around the Finder acts on the folder under the pointer.'
 			],
 			[
 				'view (bindable)',

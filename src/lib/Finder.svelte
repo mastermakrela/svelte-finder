@@ -49,7 +49,7 @@
 		fs: FinderFS<E>;
 		/** The breadcrumb starts here; navigation and search never go above it. */
 		root?: string;
-		/** The open directory. A path outside `root` shows `root`. */
+		/** The open directory. A path outside `root` shows `root`. A right-click in a column opens that column's folder. */
 		path?: string;
 		/** How the open directory is laid out. */
 		view?: FinderView;
@@ -420,6 +420,7 @@
 					ctx={columnCtx}
 					{preview}
 					{read}
+					onopen={(folder) => (path = folder)}
 				/>
 			{:else}
 				<DirView dir={current}>

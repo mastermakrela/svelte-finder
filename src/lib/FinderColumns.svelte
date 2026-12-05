@@ -13,7 +13,8 @@
 		detail,
 		ctx,
 		preview,
-		read
+		read,
+		onopen
 	}: {
 		cache: FinderCache<E>;
 		/** Root first, the open folder last: one column each. */
@@ -25,6 +26,8 @@
 		ctx: EntryContext<E>;
 		preview?: Snippet<[entry: E | null, folder: string]>;
 		read?: FinderFS['read'];
+		/** Make `path` the open folder. */
+		onopen: (path: string) => void;
 	} = $props();
 
 	/** Scroll so the open folder's column (and the pane after it, if both fit) is in view, starting
@@ -54,6 +57,11 @@
 	/** Dragged widths in px, per folder; `all` is the Option-drag width for every other column. */
 	let widths = $state<Record<string, number>>({});
 	let all = $state<number>();
+	/** A column never dragged takes the width of the one before it, so a folder opened from a widened column is as wide. */
+	const columnWidths = $derived.by(() => {
+		let width = all;
+		return levels.map((level) => (width = widths[level] ?? width));
+	});
 
 	function resize(path: string, width: number | undefined, every: boolean) {
 		// shortcut: fixed px floor, not tied to the font size
@@ -89,8 +97,9 @@
 				{selectedPath}
 				last={i === levels.length - 1}
 				{ctx}
-				width={widths[level] ?? all}
+				width={columnWidths[i]}
 				onresize={(width, every) => resize(level, width, every)}
+				oncontextmenu={() => onopen(level)}
 			/>
 		</svelte:boundary>
 	{/each}
@@ -117,6 +126,7 @@
 	.pane {
 		flex: 1 0 18rem;
 		min-width: 18rem;
+		max-width: 32rem;
 		overflow-y: auto;
 	}
 
