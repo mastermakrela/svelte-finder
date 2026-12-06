@@ -15,8 +15,7 @@
 		last,
 		ctx,
 		width,
-		onresize,
-		oncontextmenu
+		onresize
 	}: {
 		dir: Dir<E>;
 		/** The folder this column lists; its empty space takes drops, as in Finder. */
@@ -32,8 +31,6 @@
 		width: number | undefined;
 		/** `undefined` resets to the default; `every` (Option held) applies to all columns. */
 		onresize: (width: number | undefined, every: boolean) => void;
-		/** Right-click anywhere in the column, entries included. */
-		oncontextmenu: () => void;
 	} = $props();
 
 	const id = $props.id();
@@ -59,7 +56,7 @@
 	aria-label={label}
 	style:width={width === undefined ? undefined : `${width}px`}
 	bind:offsetWidth={rendered}
-	{oncontextmenu}
+	data-folder={path}
 	{...ctx.mover?.target(path)}
 >
 	<DirView {dir}>

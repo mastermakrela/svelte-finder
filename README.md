@@ -42,7 +42,7 @@ In the tree, a string or `Uint8Array` is a file and an object is a directory. Th
 
 ### Views, path, selection and search
 
-`view`, `path`, `selected` and `query` are bindable. Clicks work as in Finder: a click selects, a double-click or Enter opens. A folder opens in place, a file goes to `onopen`. In the columns view a click on a folder already opens it as the next column, and a right-click in a column opens that column's folder, so a context menu around the Finder (New folder…) can act on `path`. A click from the keyboard (Space) or a screen reader has no double-click to follow, so it opens.
+`view`, `path`, `selected` and `query` are bindable. Clicks work as in Finder: a click selects, a double-click or Enter opens. A folder opens in place, a file goes to `onopen`. In the columns view a click on a folder already opens it as the next column. A right-click in a listing calls `onfoldercontextmenu` with the folder it landed in (in the columns view, that column's folder), so a menu's New folder or Upload can act there without opening it. A click from the keyboard (Space) or a screen reader has no double-click to follow, so it opens.
 
 The arrow keys move focus to the nearest entry in that direction on screen, in every view and in search results, and follow the layout under `dir="rtl"`. They move focus only: `selected` stays where it was. An arrow with Shift, Alt, Ctrl or Meta held is left alone.
 

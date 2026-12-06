@@ -21,7 +21,7 @@ export const API: {
 			[
 				'path (bindable)',
 				'string',
-				'The open directory. Defaults to root. Opening a folder writes it back; assigning it navigates. In the columns view a right-click in a column opens its folder first, so a context menu wrapped around the Finder acts on the folder under the pointer.'
+				'The open directory. Defaults to root. Opening a folder writes it back; assigning it navigates.'
 			],
 			[
 				'view (bindable)',
@@ -62,6 +62,11 @@ export const API: {
 				'onentrycontextmenu',
 				'(entry: E, event: MouseEvent) => void',
 				'Right-click on an entry. Call event.preventDefault() to replace the browser menu.'
+			],
+			[
+				'onfoldercontextmenu',
+				'(folder: string, event: MouseEvent) => void',
+				'Right-click in a listing, entries included: the folder of the column under the pointer in the columns view, else the open folder. Not called while searching. Use it to aim New folder or Upload at that folder without opening it.'
 			],
 			[
 				'entryclass',
