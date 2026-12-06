@@ -56,6 +56,7 @@
 	aria-label={label}
 	style:width={width === undefined ? undefined : `${width}px`}
 	bind:offsetWidth={rendered}
+	data-folder={path}
 	{...ctx.mover?.target(path)}
 >
 	<DirView {dir}>
@@ -77,7 +78,8 @@
 							aria-current={entry.path === openPath ? 'true' : undefined}
 						>
 							<EntryIcon {entry} size="small" icon={ctx.icon} />
-							<span class="name">{entry.name}</span>
+							<!-- the inner span slides to show a cut-off name while hovered or focused -->
+							<span class="name"><span>{entry.name}</span></span>
 							{#if ctx.meta}
 								<span class="meta">{@render ctx.meta(entry, 'columns')}</span>
 							{/if}
@@ -182,6 +184,26 @@
 		font-size: 0.75rem;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+		container-type: inline-size;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.entry:is(:hover, :focus-visible) .name {
+			text-overflow: clip;
+		}
+
+		/* inline-block only while moving: under the ellipsis an inline-block would turn into a lone "…" */
+		.entry:is(:hover, :focus-visible) .name > span {
+			display: inline-block;
+			animation: reveal-name 3s ease-in-out 0.5s infinite alternate;
+		}
+	}
+
+	@keyframes reveal-name {
+		to {
+			/* by the overflow: a name that fits stays put */
+			transform: translateX(min(0px, 100cqw - 100%));
+		}
 	}
 
 	.meta {

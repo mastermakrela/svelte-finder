@@ -64,6 +64,11 @@ export const API: {
 				'Right-click on an entry. Call event.preventDefault() to replace the browser menu.'
 			],
 			[
+				'onfoldercontextmenu',
+				'(folder: string, event: MouseEvent) => void',
+				'Right-click in a listing, entries included: the folder of the column under the pointer in the columns view, else the open folder. Not called while searching. Use it to aim New folder or Upload at that folder without opening it.'
+			],
+			[
 				'entryclass',
 				'(entry: E) => string | undefined',
 				'Extra class on each entry: column item, tile or list row.'

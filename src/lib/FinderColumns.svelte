@@ -54,6 +54,11 @@
 	/** Dragged widths in px, per folder; `all` is the Option-drag width for every other column. */
 	let widths = $state<Record<string, number>>({});
 	let all = $state<number>();
+	/** A column never dragged takes the width of the one before it, so a folder opened from a widened column is as wide. */
+	const columnWidths = $derived.by(() => {
+		let width = all;
+		return levels.map((level) => (width = widths[level] ?? width));
+	});
 
 	function resize(path: string, width: number | undefined, every: boolean) {
 		// shortcut: fixed px floor, not tied to the font size
@@ -89,7 +94,7 @@
 				{selectedPath}
 				last={i === levels.length - 1}
 				{ctx}
-				width={widths[level] ?? all}
+				width={columnWidths[i]}
 				onresize={(width, every) => resize(level, width, every)}
 			/>
 		</svelte:boundary>
@@ -117,6 +122,8 @@
 	.pane {
 		flex: 1 0 18rem;
 		min-width: 18rem;
+		max-width: 32rem;
+		margin-inline-start: auto;
 		overflow-y: auto;
 	}
 

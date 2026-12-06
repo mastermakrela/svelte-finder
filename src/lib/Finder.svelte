@@ -32,6 +32,7 @@
 		onopen,
 		href,
 		onentrycontextmenu,
+		onfoldercontextmenu,
 		entryclass,
 		entrystyle,
 		meta,
@@ -67,6 +68,8 @@
 		href?: (entry: E) => string | undefined;
 		/** Right-click on an entry; call `event.preventDefault()` to replace the browser menu. */
 		onentrycontextmenu?: (entry: E, event: MouseEvent) => void;
+		/** Right-click in a folder's listing, entries included: the column under the pointer in the columns view, else the open folder. Not while searching. Call `event.preventDefault()` to replace the browser menu. */
+		onfoldercontextmenu?: (folder: string, event: MouseEvent) => void;
 		/** Extra class on each entry's element (column item, tile, list row). */
 		entryclass?: (entry: E) => string | undefined;
 		/** Inline style on each entry's element (column item, tile, list row). */
@@ -397,7 +400,19 @@
 		}}
 	/>
 
-	<div class="body">
+	<!-- delegated from the entries and columns inside, which the context-menu key also reaches -->
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<div
+		class="body"
+		oncontextmenu={(event) => {
+			if (results || !onfoldercontextmenu) return;
+			const folder =
+				event.target instanceof Element
+					? event.target.closest<HTMLElement>('[data-folder]')?.dataset.folder
+					: undefined;
+			onfoldercontextmenu(folder ?? open, event);
+		}}
+	>
 		<svelte:boundary failed={failure}>
 			{#if results?.error}
 				{@render failure(results.error)}
