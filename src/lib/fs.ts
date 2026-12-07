@@ -1,6 +1,6 @@
 /**
  * The filesystem a Finder browses. Deliberately tiny: one listing call, an
- * optional change feed, and optional search, read and move. Adapters in `./adapters` map real backends onto it.
+ * optional change feed, and optional search, read and writes. Adapters in `./adapters` map real backends onto it.
  *
  * Paths are absolute and `/`-separated (`/`, `/src`, `/src/app.ts`); the
  * Finder never passes a relative path or a trailing slash (except the root).
@@ -43,6 +43,12 @@ export interface FinderFS<E extends FinderEntry = FinderEntry> {
 	 * Rejects if `to` exists. When present, entries can be dragged onto folders.
 	 */
 	move?(from: string, to: string): Promise<void>;
+	/** Optional: create the folder at `path`. The Finder only asks for a name its parent doesn't list. When present, the context menu offers New folder. */
+	mkdir?(path: string): Promise<void> | void;
+	/** Optional: delete the entry at `path`, a folder with everything in it. When present, the context menu offers Delete. */
+	remove?(path: string): Promise<void> | void;
+	/** Optional: create or replace the file at `path`; the Finder asks before replacing. When present, the context menu offers Upload files. */
+	write?(path: string, content: Uint8Array): Promise<void> | void;
 }
 
 /** `/a/b` + `c` → `/a/b/c`; root stays `/`-prefixed and never doubles the slash. */

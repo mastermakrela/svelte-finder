@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Hero from './Hero.svelte';
 	import Api from './sections/Api.svelte';
+	import Changelog from './sections/Changelog.svelte';
 	import Filesystems from './sections/Filesystems.svelte';
 	import Install from './sections/Install.svelte';
 	import QuickStart from './sections/QuickStart.svelte';
@@ -46,5 +47,6 @@
 		<Filesystems />
 		<Styling />
 		<Api />
+		<Changelog />
 	</main>
 </div>

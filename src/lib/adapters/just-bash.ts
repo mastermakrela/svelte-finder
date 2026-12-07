@@ -10,12 +10,18 @@ export interface JustBashFileSystem {
 	readFileBuffer?(path: string): Promise<Uint8Array>;
 	exists?(path: string): Promise<boolean>;
 	mv?(src: string, dest: string): Promise<void>;
+	mkdir?(path: string, options?: { recursive?: boolean }): Promise<void>;
+	rm?(path: string, options?: { recursive?: boolean }): Promise<void>;
+	writeFile?(path: string, content: Uint8Array): Promise<void>;
 }
 
 export function justBashFS(fs: JustBashFileSystem): FinderFS {
-	const { exists, mv } = fs;
+	const { exists, mv, rm } = fs;
 	return {
 		read: fs.readFileBuffer?.bind(fs),
+		mkdir: fs.mkdir?.bind(fs),
+		remove: rm && ((path) => rm.call(fs, path, { recursive: true })),
+		write: fs.writeFile?.bind(fs),
 		// mv replaces an existing target, the contract says reject
 		move:
 			exists && mv

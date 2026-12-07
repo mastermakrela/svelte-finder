@@ -6,6 +6,9 @@ export interface ModernMonacoFileSystem {
 	stat(path: string): Promise<{ type: number; size: number; mtime: number }>;
 	readFile?(path: string): Promise<Uint8Array>;
 	rename?(from: string, to: string): Promise<void>;
+	createDirectory?(path: string): Promise<void>;
+	delete?(path: string, options?: { recursive: boolean }): Promise<void>;
+	writeFile?(path: string, content: Uint8Array): Promise<void>;
 	watch(
 		path: string,
 		options: { recursive: boolean },
@@ -40,6 +43,9 @@ export function modernMonacoFS(fs: ModernMonacoFileSystem): FinderFS {
 		watch: (path, onChange) => fs.watch(path, { recursive: true }, () => onChange()),
 		read: fs.readFile?.bind(fs),
 		// rejects when the target exists unless asked to overwrite, which this never does
-		move: fs.rename?.bind(fs)
+		move: fs.rename?.bind(fs),
+		mkdir: fs.createDirectory?.bind(fs),
+		remove: fs.delete && ((path) => fs.delete?.(path, { recursive: true })),
+		write: fs.writeFile?.bind(fs)
 	};
 }

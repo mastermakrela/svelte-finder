@@ -50,7 +50,24 @@ describe('withChangeFeed', () => {
 		expect(new TextDecoder().decode(await fs.read!('/d/a'))).toBe('x');
 	});
 
-	it('leaves move out when the backend has none', () => {
-		expect(withChangeFeed<FinderEntry>({ list: async () => [] }).move).toBeUndefined();
+	it('notifies after mkdir, write and remove', async () => {
+		const fs = withChangeFeed(memoryFS({}));
+		let n = 0;
+		fs.watch!('/', () => n++);
+		await fs.mkdir!('/d');
+		await fs.write!('/d/a', new Uint8Array([1]));
+		await fs.remove!('/d');
+		// the memory backend's own watch fires too
+		expect(n).toBe(6);
+	});
+
+	it('leaves the writes out when the backend has none', () => {
+		const fs = withChangeFeed<FinderEntry>({ list: async () => [] });
+		expect([fs.move, fs.mkdir, fs.remove, fs.write]).toEqual([
+			undefined,
+			undefined,
+			undefined,
+			undefined
+		]);
 	});
 });

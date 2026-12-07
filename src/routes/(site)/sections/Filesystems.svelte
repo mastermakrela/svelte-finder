@@ -18,8 +18,12 @@
   search?(query: string, root: string, opts: { signal: AbortSignal }): Promise<FinderEntry[]>;
   // Optional: the file's bytes; the built-in preview shows images and the start of text files.
   read?(path: string): Promise<Uint8Array>;
-  // Optional: move from to its new full path, rejecting if that exists; entries become draggable.
+  // Optional: move from to its new full path, rejecting if that exists; entries become draggable and get Rename.
   move?(from: string, to: string): Promise<void>;
+  // Optional: the context menu's New folder, Delete (recursive) and Upload files (create or replace).
+  mkdir?(path: string): Promise<void> | void;
+  remove?(path: string): Promise<void> | void;
+  write?(path: string, content: Uint8Array): Promise<void> | void;
 }
 
 interface FinderEntry {
@@ -54,7 +58,7 @@ export const httpFS = (base: string): FinderFS => ({
 <Section
 	id="filesystems"
 	title="Filesystems"
-	lead="The Finder never touches storage. It asks a `FinderFS` for one directory at a time, with absolute `/`-separated paths, and sorts, filters and searches what comes back itself. A backend that can report changes adds `watch`, and the Finder lists again when it fires. One that cannot leaves it out: wrap it in `withChangeFeed` and call `notify()` after you change something. A backend with its own search adds `search`, and the Finder asks it instead of walking the tree. With `read` the columns view previews images and text, and with `move` entries can be dragged onto folders and path levels."
+	lead="The Finder never touches storage. It asks a `FinderFS` for one directory at a time, with absolute `/`-separated paths, and sorts, filters and searches what comes back itself. A backend that can report changes adds `watch`, and the Finder lists again when it fires. One that cannot leaves it out: wrap it in `withChangeFeed` and call `notify()` after you change something. A backend with its own search adds `search`, and the Finder asks it instead of walking the tree. With `read` the columns view previews images and text, with `move` entries can be dragged onto folders and path levels, and `move`, `mkdir`, `remove` and `write` fill the context menu with Rename, New folder, Delete and Upload files."
 >
 	<CodeBlock lang="ts" code={CONTRACT} title="fs.ts" />
 	<p class="{LEAD} mt-6">

@@ -17,7 +17,8 @@ export const GROUPS = [
 	{
 		items: [
 			{ id: 'styling', title: 'Styling' },
-			{ id: 'api', title: 'API' }
+			{ id: 'api', title: 'API' },
+			{ id: 'changelog', title: 'Changelog' }
 		],
 		title: 'Reference'
 	}

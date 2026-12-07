@@ -69,6 +69,16 @@ export const API: {
 				'Right-click in a listing, entries included: the folder of the column under the pointer in the columns view, else the open folder. Not called while searching. Use it to aim New folder or Upload at that folder without opening it.'
 			],
 			[
+				'menu',
+				'boolean (default true)',
+				"The built-in context menu. On an entry: Open (a folder, or a file with onopen or href), Rename… with fs.move, Delete… with fs.remove, Copy path. On a folder's empty space: New folder… with fs.mkdir, Upload files… with fs.write, Copy path. An item shows only when what it needs is there. A context-menu callback that calls event.preventDefault() replaces the menu; false keeps the browser's."
+			],
+			[
+				'menuitems',
+				'(entry: E | null, folder: string) => FinderMenuItem[]',
+				'Your own items, at the end of the context menu: { label, onselect, danger? }. entry is null on empty space; folder is the folder the click landed in.'
+			],
+			[
 				'entryclass',
 				'(entry: E) => string | undefined',
 				'Extra class on each entry: column item, tile or list row.'
@@ -159,17 +169,17 @@ export const API: {
 			[
 				'modernMonacoFS(fs)',
 				'(fs: Workspace["fs"]) => FinderFS',
-				'The filesystem of a modern-monaco Workspace, as used by modern-monaco-svelte. Implements watch, so editor saves show up, and read and move through readFile and rename.'
+				'The filesystem of a modern-monaco Workspace, as used by modern-monaco-svelte. Implements watch, so editor saves show up, and read, move, mkdir, remove and write through readFile, rename, createDirectory, delete and writeFile.'
 			],
 			[
 				'justBashFS(fs)',
 				'(fs: Bash["fs"]) => FinderFS',
-				'The filesystem of a just-bash shell. Implements read and move (readFileBuffer, mv; an existing target is refused). No watch of its own: wrap it in withChangeFeed.'
+				'The filesystem of a just-bash shell. Implements read, move, mkdir, remove and write (readFileBuffer, mv, mkdir, rm, writeFile; a move onto an existing target is refused). No watch of its own: wrap it in withChangeFeed.'
 			],
 			[
 				'withChangeFeed(fs)',
 				'(fs: FinderFS<E>) => FinderFS<E> & { notify() }',
-				'Adds watch to a backend without change events: call notify() after you change something and every Finder on it lists again. Events of an existing watch still arrive; a move through it notifies by itself.'
+				'Adds watch to a backend without change events: call notify() after you change something and every Finder on it lists again. Events of an existing watch still arrive; a move, mkdir, remove or write through it notifies by itself.'
 			]
 		]
 	},
@@ -183,8 +193,13 @@ export const API: {
 			],
 			[
 				'FinderFS<E>',
-				'{ list, watch?, search?, read?, move? }',
-				"list(path) resolves the entries of a directory and rejects for anything else. watch(path, onChange) returns an unsubscribe. search(query, root, { signal }) replaces the tree walk with your own search and is aborted when the query changes. read(path) resolves a file's bytes, for the preview of images and text. move(from, to) moves an entry to its new full path and rejects if that exists; with it entries drag onto folders and path levels."
+				'{ list, watch?, search?, read?, move?, mkdir?, remove?, write? }',
+				"list(path) resolves the entries of a directory and rejects for anything else. watch(path, onChange) returns an unsubscribe. search(query, root, { signal }) replaces the tree walk with your own search and is aborted when the query changes. read(path) resolves a file's bytes, for the preview of images and text. move(from, to) moves an entry to its new full path and rejects if that exists; with it entries drag onto folders and path levels. mkdir(path), remove(path) (a folder with everything in it) and write(path, bytes) (create or replace) turn on New folder, Delete and Upload files in the context menu; the Finder checks names against the listing and asks before replacing."
+			],
+			[
+				'FinderMenuItem',
+				'{ label, onselect, danger? }',
+				'An item of menuitems. danger shows it in the warning color, as Delete.'
 			],
 			['FinderView', "'icons' | 'list' | 'columns'", 'Type of the view prop.'],
 			[

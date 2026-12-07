@@ -295,3 +295,92 @@ test('a folder opened from a resized column is as wide as it', async () => {
 	await expect.element(second).toBeInTheDocument();
 	expect(second.element().getBoundingClientRect().width).toBe(first.getBoundingClientRect().width);
 });
+
+describe('context menu', () => {
+	const items = () =>
+		[...document.querySelectorAll('[role="menu"]:popover-open [role="menuitem"]')].map((el) =>
+			el.textContent?.trim()
+		);
+
+	test('offers what the fs can do, on an entry and on empty space', async () => {
+		const { root, entry } = await mount({ view: 'list' });
+		await userEvent.click(await entry('/a.txt'), { button: 'right' });
+		expect(items()).toEqual(['Rename…', 'Delete…', 'Copy path']);
+		await userEvent.keyboard('{Escape}');
+		await userEvent.click(await entry('/docs'), { button: 'right' });
+		expect(items()).toEqual(['Open', 'Rename…', 'Delete…', 'Copy path']);
+		await userEvent.keyboard('{Escape}');
+		await userEvent.click(root.querySelector<HTMLElement>(':scope > .body')!, {
+			button: 'right',
+			position: { x: 600, y: 300 }
+		});
+		expect(items()).toEqual(['New folder…', 'Upload files…', 'Copy path']);
+	});
+
+	test('a read-only fs only offers Open and Copy path', async () => {
+		const ro = memoryFS(TREE);
+		const screen = await render(Finder, { fs: { list: ro.list }, view: 'list' });
+		screen.container.style.height = '400px';
+		const docs = screen.getByRole('button', { name: /docs/ });
+		await userEvent.click(docs, { button: 'right' });
+		expect(items()).toEqual(['Open', 'Copy path']);
+	});
+
+	test('a callback that prevents the default replaces it, and menu={false} turns it off', async () => {
+		const { entry } = await mount({
+			view: 'list',
+			onentrycontextmenu: (_, event) => event.preventDefault()
+		});
+		await userEvent.click(await entry('/a.txt'), { button: 'right' });
+		expect(items()).toEqual([]);
+		const off = await mount({ view: 'list', menu: false });
+		await userEvent.click(await off.entry('/b.txt'), { button: 'right' });
+		expect(items()).toEqual([]);
+	});
+
+	test('Rename, New folder and Delete change the fs', async () => {
+		const { screen, root, entry } = await mount({ view: 'list' });
+		await userEvent.click(await entry('/a.txt'), { button: 'right' });
+		await userEvent.click(screen.getByRole('menuitem', { name: 'Rename…' }));
+		const name = screen.getByRole('textbox', { name: 'Rename "a.txt"' });
+		await expect.element(name).toHaveValue('a.txt');
+		await userEvent.fill(name, 'b.txt');
+		await userEvent.keyboard('{Enter}');
+		await expect.element(screen.getByText('The name "b.txt" is already taken.')).toBeVisible();
+		await userEvent.fill(name, 'z.txt');
+		await userEvent.keyboard('{Enter}');
+		await entry('/z.txt');
+
+		await userEvent.click(root.querySelector<HTMLElement>(':scope > .body')!, {
+			button: 'right',
+			position: { x: 600, y: 300 }
+		});
+		await userEvent.click(screen.getByRole('menuitem', { name: 'New folder…' }));
+		await expect
+			.element(screen.getByRole('textbox', { name: 'New folder' }))
+			.toHaveValue('untitled folder');
+		await userEvent.keyboard('{Enter}');
+		await entry('/untitled folder');
+
+		await userEvent.click(await entry('/docs'), { button: 'right' });
+		await userEvent.click(screen.getByRole('menuitem', { name: 'Delete…' }));
+		await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+		await expect.poll(() => root.querySelector('[data-path="/docs"]')).toBeNull();
+	});
+
+	test('menuitems adds the consumer items, and arrow keys walk them', async () => {
+		const calls: [string | null, string][] = [];
+		const { entry } = await mount({
+			view: 'list',
+			menuitems: (e, folder) => [
+				{ label: 'Share', onselect: () => calls.push([e?.path ?? null, folder]) }
+			]
+		});
+		await userEvent.click(await entry('/a.txt'), { button: 'right' });
+		expect(items()).toEqual(['Rename…', 'Delete…', 'Copy path', 'Share']);
+		expect(document.activeElement?.textContent?.trim()).toBe('Rename…');
+		await userEvent.keyboard('{ArrowUp}{Enter}');
+		expect(calls).toEqual([['/a.txt', '/']]);
+		await expect.poll(() => document.querySelector('[role="menu"]:popover-open')).toBeNull();
+	});
+});

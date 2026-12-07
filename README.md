@@ -171,7 +171,10 @@ interface FinderFS<E extends FinderEntry = FinderEntry> {
 	watch?(path: string, onChange: () => void): () => void; // optional change feed
 	search?(query: string, root: string, opts: { signal: AbortSignal }): Promise<E[]>; // optional
 	read?(path: string): Promise<Uint8Array>; // optional: previews
-	move?(from: string, to: string): Promise<void>; // optional: drag to move; `to` is the new full path
+	move?(from: string, to: string): Promise<void>; // optional: drag to move, Rename; `to` is the new full path
+	mkdir?(path: string): Promise<void> | void; // optional: New folder
+	remove?(path: string): Promise<void> | void; // optional: Delete, recursive
+	write?(path: string, content: Uint8Array): Promise<void> | void; // optional: Upload files, create or replace
 }
 
 interface FinderEntry {
@@ -198,9 +201,24 @@ With `read`, the columns view's built-in pane shows a selected image (png, jpg, 
 
 With `move`, entries can be dragged onto a folder (in every view) or onto a level of the path bar. The Finder calls `move(from, joinPath(folder, name))`, refuses a folder into itself or its own subfolder, and lists again; a failed move shows its message in the status bar. `move` must reject when the target exists. Without `move` nothing is draggable. A drag between two Finders works when both browse the same `fs` object.
 
+### Context menu
+
+A right-click (or the context-menu key) opens the Finder's own menu instead of the browser's. On an entry: Open (a folder, or a file when there is `onopen` or `href`), Rename… with `move`, Delete… with `remove`, and Copy path. On a folder's empty space (the column under the pointer in the columns view): New folder… with `mkdir`, Upload files… with `write`, and Copy path. Each item shows only when what it needs is there. Rename and New folder ask for a name and refuse one the folder already lists; Delete asks first; an upload over a listed name asks before replacing. A failure shows in the status bar.
+
+Add your own items with `menuitems`; they come last. `entry` is null on empty space.
+
+```svelte
+<Finder
+	{fs}
+	menuitems={(entry, folder) => (entry ? [{ label: 'Share…', onselect: () => share(entry) }] : [])}
+/>
+```
+
+`onentrycontextmenu` and `onfoldercontextmenu` run first; one that calls `event.preventDefault()` replaces the menu with yours. `menu={false}` keeps the browser's menu.
+
 ### Change events
 
-A backend with `watch` updates the Finder on its own. For one without, wrap it in `withChangeFeed` and call `notify()` after you change something; every Finder on it re-lists. If the backend already has `watch`, its events still arrive, and a `move` through the wrapper notifies by itself.
+A backend with `watch` updates the Finder on its own. For one without, wrap it in `withChangeFeed` and call `notify()` after you change something; every Finder on it re-lists. If the backend already has `watch`, its events still arrive, and a `move`, `mkdir`, `remove` or `write` through the wrapper notifies by itself.
 
 ```ts
 import { justBashFS, withChangeFeed } from 'svelte-finder';
@@ -223,11 +241,11 @@ fs.notify();
 
 ### Adapters
 
-Every adapter implements `read` and `move`.
+Every adapter implements `read`, `move`, `mkdir`, `remove` and `write`, so the whole context menu works over each.
 
 | Adapter                         | Backend                                                      | `watch` |
 | ------------------------------- | ------------------------------------------------------------ | ------- |
-| `memoryFS(tree, { modified }?)` | A nested object. Also `write`, `mkdir`, `remove`.            | yes     |
+| `memoryFS(tree, { modified }?)` | A nested object                                              | yes     |
 | `modernMonacoFS(workspace.fs)`  | A modern-monaco `Workspace`, as used by modern-monaco-svelte | yes     |
 | `justBashFS(bash.fs)`           | The filesystem of a just-bash `Bash`                         | no      |
 | `withChangeFeed(fs)`            | Any `FinderFS`; adds `watch` and `notify()`                  | yes     |

@@ -189,3 +189,17 @@ describe('memoryFS dates', () => {
 		expect((await fs.list('/a'))[0].modified).toBe(42);
 	});
 });
+
+describe.each([
+	['memoryFS', () => memoryFS(tree)],
+	['justBashFS', bash]
+] as [string, () => FinderFS][])('%s writes', (_, make) => {
+	it('creates a folder, writes a file into it and deletes the folder with it', async () => {
+		const fs = make();
+		await fs.mkdir!('/made');
+		await fs.write!('/made/f.txt', new TextEncoder().encode('hi'));
+		expect(new TextDecoder().decode(await fs.read!('/made/f.txt'))).toBe('hi');
+		await fs.remove!('/made');
+		expect((await fs.list('/')).map((e) => e.name)).not.toContain('made');
+	});
+});

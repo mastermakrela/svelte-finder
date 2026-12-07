@@ -6,4 +6,5 @@ export { justBashFS, type JustBashFileSystem } from './adapters/just-bash.js';
 export { withChangeFeed } from './adapters/change-feed.js';
 export { default as Finder } from './Finder.svelte';
 export type { FinderView } from './Finder.svelte';
+export type { FinderMenuItem } from './FinderMenu.svelte';
 export type { FinderHistory } from './listing.svelte.js';

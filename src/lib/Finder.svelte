@@ -6,10 +6,12 @@
 <script lang="ts" generics="E extends FinderEntry">
 	import { tick, untrack, type Snippet } from 'svelte';
 	import DirView from './DirView.svelte';
+	import FinderAsk from './FinderAsk.svelte';
 	import FinderColumns from './FinderColumns.svelte';
 	import FinderGoTo from './FinderGoTo.svelte';
 	import FinderIcons from './FinderIcons.svelte';
 	import FinderList from './FinderList.svelte';
+	import FinderMenu, { type FinderMenuItem } from './FinderMenu.svelte';
 	import { joinPath, parentPath, type FinderEntry, type FinderFS } from './fs.js';
 	import Icon, { type IconName } from './Icon.svelte';
 	import {
@@ -33,6 +35,8 @@
 		href,
 		onentrycontextmenu,
 		onfoldercontextmenu,
+		menu = true,
+		menuitems,
 		entryclass,
 		entrystyle,
 		meta,
@@ -70,6 +74,10 @@
 		onentrycontextmenu?: (entry: E, event: MouseEvent) => void;
 		/** Right-click in a folder's listing, entries included: the column under the pointer in the columns view, else the open folder. Not while searching. Call `event.preventDefault()` to replace the browser menu. */
 		onfoldercontextmenu?: (folder: string, event: MouseEvent) => void;
+		/** Show the built-in context menu (Open, Rename, Delete, New folder, Upload files, Copy path; each only when it can work) instead of the browser's. A context-menu callback that calls `event.preventDefault()` replaces it. */
+		menu?: boolean;
+		/** Your own items, added at the end of the built-in menu: `entry` is the right-clicked entry or null for a folder's empty space, `folder` the folder it is in. */
+		menuitems?: (entry: E | null, folder: string) => FinderMenuItem[];
 		/** Extra class on each entry's element (column item, tile, list row). */
 		entryclass?: (entry: E) => string | undefined;
 		/** Inline style on each entry's element (column item, tile, list row). */
@@ -216,27 +224,168 @@
 		};
 	});
 
-	/** A failed move's message, shown in the status bar while its folder stays open. */
+	/** A failed change's message, shown in the status bar while its folder stays open. */
 	let notice = $state<{ at: string; text: string }>();
 
-	/** Move `from` into `folder`, then follow it: the selection, and the open path if it was inside. */
-	async function moveInto(from: string, folder: string) {
-		const to = joinPath(folder, from.slice(from.lastIndexOf('/') + 1));
+	/** Run a change to the fs; a failure shows in the status bar. */
+	async function attempt(what: string, change: () => unknown): Promise<boolean> {
 		const at = open;
 		try {
-			await fs.move?.(from, to);
+			await change();
 		} catch (err) {
-			notice = { at, text: `Couldn't move ${from}: ${err instanceof Error ? err.message : err}` };
-			return;
+			notice = { at, text: `Couldn't ${what}: ${err instanceof Error ? err.message : err}` };
+			return false;
 		}
 		notice = undefined;
-		const moved = (p: string) =>
-			p === from || p.startsWith(`${from}/`) ? to + p.slice(from.length) : p;
+		refresh();
+		return true;
+	}
+
+	const inside = (p: string, of: string) => p === of || p.startsWith(`${of}/`);
+
+	/** Move `from` to the full path `to`, then follow it: the selection, and the open path if it was inside. */
+	async function moveTo(from: string, to: string) {
+		if (!(await attempt(`move ${from}`, () => fs.move?.(from, to)))) return;
+		const moved = (p: string) => (inside(p, from) ? to + p.slice(from.length) : p);
 		if (selected) selected = moved(selected);
 		if (moved(open) !== open) path = moved(open);
-		refresh();
 	}
+	const moveInto = (from: string, folder: string) =>
+		moveTo(from, joinPath(folder, from.slice(from.lastIndexOf('/') + 1)));
 	const mover = $derived(fs.move ? new Mover(fs, moveInto) : undefined);
+
+	let contextMenu = $state<FinderMenu>();
+	let asker = $state<FinderAsk>();
+	let picker = $state<HTMLInputElement>();
+	let uploadTo = '/';
+
+	/** Checks a name typed for an entry of `folder`; `own` is the entry's current name when renaming. */
+	function nameIn(folder: string, own?: string) {
+		const taken = new Set(cache.dir(folder).entries?.map((e) => e.name));
+		return (name: string) =>
+			!name
+				? 'Enter a name.'
+				: name.includes('/') || name === '.' || name === '..'
+					? `"${name}" can't be used as a name.`
+					: taken.has(name) && name !== own
+						? `The name "${name}" is already taken.`
+						: undefined;
+	}
+
+	async function newFolder(folder: string) {
+		const taken = new Set(cache.dir(folder).entries?.map((e) => e.name));
+		let initial = 'untitled folder';
+		for (let n = 2; taken.has(initial); n++) initial = `untitled folder ${n}`;
+		const name = await asker?.ask(
+			{ title: 'New folder', confirm: 'Create', validate: nameIn(folder) },
+			initial
+		);
+		if (!name) return;
+		const made = joinPath(folder, name);
+		if (await attempt(`create ${made}`, () => fs.mkdir?.(made))) selected = made;
+	}
+
+	async function rename(entry: E) {
+		const folder = parentPath(entry.path);
+		const name = await asker?.ask(
+			{ title: `Rename "${entry.name}"`, confirm: 'Rename', validate: nameIn(folder, entry.name) },
+			entry.name
+		);
+		if (name && name !== entry.name) await moveTo(entry.path, joinPath(folder, name));
+	}
+
+	async function remove(entry: E) {
+		const yes = await asker?.ask({
+			title: `Delete "${entry.name}"?`,
+			message:
+				entry.kind === 'directory'
+					? "The folder and everything in it will be deleted. This can't be undone."
+					: "This can't be undone.",
+			confirm: 'Delete',
+			danger: true
+		});
+		if (yes == null) return;
+		if (!(await attempt(`delete ${entry.path}`, () => fs.remove?.(entry.path)))) return;
+		if (selected && inside(selected, entry.path)) selected = null;
+	}
+
+	async function upload(files: File[], folder: string) {
+		const taken = new Set(cache.dir(folder).entries?.map((e) => e.name));
+		const clashes = files.filter((f) => taken.has(f.name));
+		if (clashes.length > 0) {
+			const yes = await asker?.ask({
+				title:
+					clashes.length === 1
+						? `Replace "${clashes[0].name}"?`
+						: `Replace ${clashes.length} items?`,
+				message: `${clashes.length === 1 ? 'An item' : 'Items'} with the same name already exist${clashes.length === 1 ? 's' : ''} in this folder.`,
+				confirm: 'Replace',
+				danger: true
+			});
+			if (yes == null) return;
+		}
+		for (const file of files) {
+			const to = joinPath(folder, file.name);
+			const bytes = new Uint8Array(await file.arrayBuffer());
+			if (!(await attempt(`upload ${to}`, () => fs.write?.(to, bytes)))) return;
+		}
+	}
+
+	/** The listed entry at `p`: a match while searching, else from its folder's listing. */
+	const entryAt = (p: string) =>
+		(results ? matches : cache.dir(parentPath(p)).entries)?.find((e) => e.path === p);
+
+	function openMenu(event: MouseEvent) {
+		if (!menu || event.defaultPrevented || !(event.target instanceof Element)) return;
+		const row = event.target.closest<HTMLElement>('[data-path]');
+		const entry = row?.dataset.path ? entryAt(row.dataset.path) : undefined;
+		if (results && !entry) return;
+		const folder = entry
+			? parentPath(entry.path)
+			: (event.target.closest<HTMLElement>('[data-folder]')?.dataset.folder ?? open);
+		const from = event.target.closest<HTMLElement>('a[href], button') ?? finder;
+		const item = (label: string, onselect: () => unknown, danger?: boolean) => ({
+			label,
+			onselect: () => void onselect(),
+			danger
+		});
+		const copy = (p: string) =>
+			navigator.clipboard
+				? [item('Copy path', () => attempt(`copy ${p}`, () => navigator.clipboard.writeText(p)))]
+				: [];
+		const groups: FinderMenuItem[][] = [];
+		if (entry) {
+			const activate =
+				entry.kind === 'directory' || onopen
+					? () => ctx.onactivate(entry)
+					: href?.(entry) !== undefined
+						? () => from?.click()
+						: undefined;
+			groups.push(activate ? [item('Open', activate)] : []);
+			groups.push([
+				...(fs.move ? [item('Rename…', () => rename(entry))] : []),
+				...(fs.remove ? [item('Delete…', () => remove(entry), true)] : [])
+			]);
+			groups.push(copy(entry.path));
+		} else {
+			groups.push([
+				...(fs.mkdir ? [item('New folder…', () => newFolder(folder))] : []),
+				...(fs.write
+					? [
+							item('Upload files…', () => {
+								uploadTo = folder;
+								picker?.click();
+							})
+						]
+					: [])
+			]);
+			groups.push(copy(folder));
+		}
+		groups.push(menuitems?.(entry ?? null, folder) ?? []);
+		if (!groups.some((g) => g.length > 0) || !contextMenu || !from) return;
+		event.preventDefault();
+		void contextMenu.show(event, groups, from);
+	}
 
 	const ctx: EntryContext<E> = $derived({
 		onselect: (entry) => (selected = entry.path),
@@ -405,12 +554,14 @@
 	<div
 		class="body"
 		oncontextmenu={(event) => {
-			if (results || !onfoldercontextmenu) return;
-			const folder =
-				event.target instanceof Element
-					? event.target.closest<HTMLElement>('[data-folder]')?.dataset.folder
-					: undefined;
-			onfoldercontextmenu(folder ?? open, event);
+			if (!results && onfoldercontextmenu) {
+				const folder =
+					event.target instanceof Element
+						? event.target.closest<HTMLElement>('[data-folder]')?.dataset.folder
+						: undefined;
+				onfoldercontextmenu(folder ?? open, event);
+			}
+			openMenu(event);
 		}}
 	>
 		<svelte:boundary failed={failure}>
@@ -457,6 +608,20 @@
 		</svelte:boundary>
 	</div>
 
+	<FinderMenu bind:this={contextMenu} />
+	<FinderAsk bind:this={asker} />
+	<input
+		bind:this={picker}
+		type="file"
+		multiple
+		hidden
+		onchange={() => {
+			const files = [...(picker?.files ?? [])];
+			if (picker) picker.value = '';
+			if (files.length > 0) void upload(files, uploadTo);
+		}}
+	/>
+
 	{#if statusbar}
 		<div class="status">
 			{#if notice?.at === open}
@@ -488,6 +653,7 @@
 		--_sel-bg: var(--finder-selected-bg, oklch(0.205 0 0));
 		--_sel-fg: var(--finder-selected-fg, oklch(0.985 0 0));
 		--_accent: var(--finder-accent, oklch(0.556 0 0 / 0.2));
+		--_danger: var(--finder-danger, oklch(0.577 0.245 27.325));
 		--_font: var(--finder-font, ui-sans-serif, system-ui, sans-serif);
 		--_mono: var(--finder-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
 		--_radius: var(--finder-radius, 0);
