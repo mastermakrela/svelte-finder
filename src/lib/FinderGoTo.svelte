@@ -1,5 +1,5 @@
 <script lang="ts" generics="E extends FinderEntry">
-	import { joinPath, type FinderEntry, type FinderFS } from './fs.js';
+	import { cleanPath, isWithin, joinPath, type FinderEntry, type FinderFS } from './fs.js';
 	import { tick } from 'svelte';
 	import Icon from './Icon.svelte';
 	import type { FinderCache } from './listing.svelte.js';
@@ -30,13 +30,12 @@
 	let active = $state(-1);
 	let error = $state('');
 
-	const within = (p: string) => p === root || p.startsWith(root === '/' ? '/' : `${root}/`);
 	const typed = $derived(value.startsWith('/') ? value : joinPath(open, value));
 	const cut = $derived(typed.lastIndexOf('/'));
-	const folder = $derived(typed.slice(0, cut) || '/');
+	const folder = $derived(cleanPath(typed.slice(0, cut)));
 	const stem = $derived(typed.slice(cut + 1).toLowerCase());
 	// two deriveds: one that creates the Dir doesn't track the state the Dir creates
-	const listing = $derived(within(folder) ? cache.dir(folder) : undefined);
+	const listing = $derived(isWithin(folder, root) ? cache.dir(folder) : undefined);
 	const suggestions = $derived(
 		(listing?.entries ?? []).filter((e) => e.name.toLowerCase().startsWith(stem)).slice(0, 8)
 	);
@@ -65,9 +64,9 @@
 	async function submit() {
 		const entry = suggestions[active];
 		if (entry) return pick(entry);
-		const path = typed.length > 1 ? typed.replace(/\/+$/, '') : typed;
+		const path = cleanPath(typed);
 		try {
-			if (!within(path)) throw new Error();
+			if (!isWithin(path, root)) throw new Error();
 			await fs.list(path);
 		} catch {
 			error = `There is no folder ${path}.`;

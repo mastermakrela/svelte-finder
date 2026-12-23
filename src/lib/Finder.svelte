@@ -12,7 +12,14 @@
 	import FinderIcons from './FinderIcons.svelte';
 	import FinderList from './FinderList.svelte';
 	import FinderMenu, { type FinderMenuItem } from './FinderMenu.svelte';
-	import { joinPath, parentPath, type FinderEntry, type FinderFS } from './fs.js';
+	import {
+		cleanPath,
+		isWithin,
+		joinPath,
+		parentPath,
+		type FinderEntry,
+		type FinderFS
+	} from './fs.js';
 	import Icon, { type IconName } from './Icon.svelte';
 	import {
 		FinderCache,
@@ -110,8 +117,7 @@
 		{ id: 'columns', label: 'Columns', icon: 'columns' }
 	];
 
-	// Absolute, no trailing slash, whatever the consumer passed.
-	const root = $derived('/' + rootProp.replace(/^\/+|\/+$/g, ''));
+	const root = $derived(cleanPath(rootProp));
 	const cache = $derived(new FinderCache(fs));
 	const read = $derived(fs.read?.bind(fs));
 	$effect(() => {
@@ -119,10 +125,10 @@
 		return () => c.dispose();
 	});
 
-	// Normalised like root; a path outside root falls back to root rather than escaping it.
+	// A path outside root falls back to root rather than escaping it.
 	const open = $derived.by(() => {
-		const p = '/' + path.replace(/^\/+|\/+$/g, '');
-		return p === root || p.startsWith(root === '/' ? '/' : `${root}/`) ? p : root;
+		const p = cleanPath(path);
+		return isWithin(p, root) ? p : root;
 	});
 	const levels = $derived.by(() => {
 		const out = [root];
@@ -241,12 +247,10 @@
 		return true;
 	}
 
-	const inside = (p: string, of: string) => p === of || p.startsWith(`${of}/`);
-
 	/** Move `from` to the full path `to`, then follow it: the selection, and the open path if it was inside. */
 	async function moveTo(from: string, to: string) {
 		if (!(await attempt(`move ${from}`, () => fs.move?.(from, to)))) return;
-		const moved = (p: string) => (inside(p, from) ? to + p.slice(from.length) : p);
+		const moved = (p: string) => (isWithin(p, from) ? to + p.slice(from.length) : p);
 		if (selected) selected = moved(selected);
 		if (moved(open) !== open) path = moved(open);
 	}
@@ -306,7 +310,7 @@
 		});
 		if (yes == null) return;
 		if (!(await attempt(`delete ${entry.path}`, () => fs.remove?.(entry.path)))) return;
-		if (selected && inside(selected, entry.path)) selected = null;
+		if (selected && isWithin(selected, entry.path)) selected = null;
 	}
 
 	async function upload(files: File[], folder: string) {

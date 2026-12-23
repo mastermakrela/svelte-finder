@@ -384,3 +384,29 @@ describe('context menu', () => {
 		await expect.poll(() => document.querySelector('[role="menu"]:popover-open')).toBeNull();
 	});
 });
+
+describe('navigation stays under root', () => {
+	/** Resolves `..` itself, as a shell's or a server's filesystem does. */
+	function resolving() {
+		const inner = memoryFS({ home: { 'mine.txt': '' }, 'secret.txt': '' });
+		return { list: (path: string) => inner.list(new URL(path, 'file:///').pathname) };
+	}
+
+	test.each(['/home/..', '/home/../', '/home/./../.', '/home//..'])('path="%s"', async (path) => {
+		const { root, entry } = await mount({ view: 'list', fs: resolving(), root: '/home', path });
+		await entry('/home/mine.txt');
+		expect(root.querySelectorAll('[data-path]').length).toBe(1);
+	});
+
+	test('Go to folder', async () => {
+		const { screen, root, entry } = await mount({ view: 'list', fs: resolving(), root: '/home' });
+		await entry('/home/mine.txt');
+		await screen.getByRole('button', { name: 'Go to folder' }).click();
+		const combobox = screen.getByRole('combobox', { name: 'Go to folder', exact: true });
+		await combobox.fill('/home/../');
+		await userEvent.keyboard('{Enter}');
+		await expect.element(screen.getByText('There is no folder /.')).toBeVisible();
+		expect(screen.getByRole('option').elements().length).toBe(0);
+		expect(root.querySelectorAll('[data-path]').length).toBe(1);
+	});
+});
