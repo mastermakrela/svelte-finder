@@ -410,3 +410,138 @@ describe('navigation stays under root', () => {
 		expect(root.querySelectorAll('[data-path]').length).toBe(1);
 	});
 });
+
+describe('uploads', () => {
+	function pick(root: HTMLElement, ...files: File[]) {
+		const input = root.querySelector<HTMLInputElement>('input[type="file"]');
+		if (!input) throw new Error('no file input');
+		const data = new DataTransfer();
+		for (const file of files) data.items.add(file);
+		input.files = data.files;
+		input.dispatchEvent(new Event('change', { bubbles: true }));
+	}
+	const text = async (fs: ReturnType<typeof memoryFS>, path: string) =>
+		new TextDecoder().decode(await fs.read(path));
+
+	test('asks before replacing a file the Finder has not listed yet', async () => {
+		const fs = memoryFS(TREE);
+		// no watch: the Finder can't know about the second file
+		const { screen, root, entry } = await mount({ view: 'list', fs: { ...fs, watch: undefined } });
+		await entry('/a.txt');
+		fs.write('/late.txt', 'theirs');
+		pick(root, new File(['mine'], 'late.txt'));
+		await expect.element(screen.getByText('Replace "late.txt"?')).toBeVisible();
+		await screen.getByRole('button', { name: 'Cancel' }).click();
+		expect(await text(fs, '/late.txt')).toBe('theirs');
+
+		pick(root, new File(['mine'], 'late.txt'));
+		await screen.getByRole('button', { name: 'Replace' }).click();
+		await expect.poll(() => text(fs, '/late.txt')).toBe('mine');
+	});
+
+	test('refuses to replace a folder, and uploads nothing', async () => {
+		const writes: string[] = [];
+		const fs = memoryFS(TREE);
+		const { screen, root, entry } = await mount({
+			view: 'list',
+			fs: { ...fs, write: (path: string) => void writes.push(path) }
+		});
+		await entry('/a.txt');
+		pick(root, new File(['x'], 'new.txt'), new File(['x'], 'docs'));
+		await expect
+			.element(screen.getByRole('alert'))
+			.toHaveTextContent('Couldn\'t upload to /: "docs" is a folder there');
+		expect(writes).toEqual([]);
+	});
+});
+
+describe('the open folder and focus after a change', () => {
+	async function menu(
+		{ screen, entry }: Awaited<ReturnType<typeof mount>>,
+		path: string,
+		item: string
+	) {
+		await userEvent.click(await entry(path), { button: 'right' });
+		await screen.getByRole('menuitem', { name: item }).click();
+	}
+
+	test('renaming the open folder keeps it open', async () => {
+		const fs = memoryFS(TREE);
+		const finder = await mount({
+			view: 'columns',
+			path: '/docs',
+			fs: {
+				...fs,
+				// the change event, and the listing that fails after it, come before the move is done
+				move: async (from: string, to: string) => {
+					await fs.move(from, to);
+					await new Promise((done) => setTimeout(done, 100));
+				}
+			}
+		});
+		await finder.entry('/docs/x.md');
+		await menu(finder, '/docs', 'Rename…');
+		await finder.screen.getByRole('textbox', { name: 'Rename "docs"' }).fill('papers');
+		await userEvent.keyboard('{Enter}');
+		await finder.entry('/papers/x.md');
+		await expect
+			.element(finder.screen.getByRole('group', { name: 'Folder /papers' }))
+			.toBeInTheDocument();
+	});
+
+	test.each(['list', 'columns'] as const)(
+		'deleting keeps focus in the Finder (%s)',
+		async (view) => {
+			const finder = await mount({ view });
+			await menu(finder, '/a.txt', 'Delete…');
+			await finder.screen.getByRole('button', { name: 'Delete' }).click();
+			await expect.poll(() => finder.root.querySelector('[data-path="/a.txt"]')).toBeNull();
+			await expect.element(page.elementLocator(finder.root)).toHaveFocus();
+		}
+	);
+
+	test('a failed change shows its message and lists again', async () => {
+		const fs = memoryFS(TREE);
+		const finder = await mount({
+			view: 'list',
+			fs: {
+				...fs,
+				watch: undefined,
+				remove: (path: string) => {
+					fs.remove(`${path}/x.md`);
+					throw new Error('disk full');
+				}
+			},
+			path: '/'
+		});
+		await menu(finder, '/docs', 'Delete…');
+		fs.write('/late.txt', '');
+		await finder.screen.getByRole('button', { name: 'Delete' }).click();
+		await expect
+			.element(finder.screen.getByRole('alert'))
+			.toHaveTextContent("Couldn't delete /docs: disk full");
+		await finder.entry('/late.txt');
+	});
+});
+
+test('a search result is renamed with the same name check as a listed entry', async () => {
+	const { screen, entry } = await mount({
+		view: 'list',
+		tree: { docs: { 'x.md': '', 'y.md': '' } }
+	});
+	await screen.getByRole('searchbox').fill('x.md');
+	await userEvent.click(await entry('/docs/x.md'), { button: 'right' });
+	await screen.getByRole('menuitem', { name: 'Rename…' }).click();
+	await screen.getByRole('textbox', { name: 'Rename "x.md"' }).fill('y.md');
+	await userEvent.keyboard('{Enter}');
+	await expect.element(screen.getByText('The name "y.md" is already taken.')).toBeVisible();
+});
+
+test('menuitems may repeat a label', async () => {
+	const { screen, entry } = await mount({
+		view: 'list',
+		menuitems: () => ['Tag', 'Tag'].map((label) => ({ label, onselect: () => {} }))
+	});
+	await userEvent.click(await entry('/a.txt'), { button: 'right' });
+	await expect.poll(() => screen.getByRole('menuitem', { name: 'Tag' }).elements().length).toBe(2);
+});

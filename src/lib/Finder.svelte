@@ -189,7 +189,8 @@
 		climbing = true;
 		path = parentPath(open);
 	});
-	$effect(() => cache.show(view === 'columns' ? levels : [open]));
+	const visible = $derived(view === 'columns' ? levels : [open]);
+	$effect(() => cache.show(visible));
 
 	const q = $derived(searchable ? query.trim() : '');
 	const results = $derived(q ? cache.search(root, q) : null);
@@ -198,10 +199,13 @@
 		if (!q) cache.stopSearch();
 	});
 
+	// apart from the effect below: one that creates a Dir doesn't track the state the Dir creates
+	const dirs = $derived((results ? [open] : visible).map((p) => cache.dir(p)));
 	// navigating removes the focused entry or crumb (or the entry Go to folder hands focus back to), or
-	// disables the focused Back or Forward: keep focus in the Finder, where Cmd+Shift+G still reaches
+	// disables the focused Back or Forward, and a change removes the entry it was made on: keep focus in
+	// the Finder, where Cmd+Shift+G still reaches
 	$effect.pre(() => {
-		void [open, q];
+		void [open, q, matches, dirs.map((d) => d.entries)];
 		if (!finder?.contains(document.activeElement)) return;
 		void tick().then(() => {
 			const at = document.activeElement;
@@ -233,26 +237,29 @@
 	/** A failed change's message, shown in the status bar while its folder stays open. */
 	let notice = $state<{ at: string; text: string }>();
 
-	/** Run a change to the fs; a failure shows in the status bar. */
+	/** Run a change to the fs and list again; a failure, which may have done part of it, shows in the status bar. */
 	async function attempt(what: string, change: () => unknown): Promise<boolean> {
 		const at = open;
 		try {
 			await change();
+			notice = undefined;
+			return true;
 		} catch (err) {
 			notice = { at, text: `Couldn't ${what}: ${err instanceof Error ? err.message : err}` };
 			return false;
+		} finally {
+			refresh();
 		}
-		notice = undefined;
-		refresh();
-		return true;
 	}
 
 	/** Move `from` to the full path `to`, then follow it: the selection, and the open path if it was inside. */
 	async function moveTo(from: string, to: string) {
+		const was = open;
 		if (!(await attempt(`move ${from}`, () => fs.move?.(from, to)))) return;
 		const moved = (p: string) => (isWithin(p, from) ? to + p.slice(from.length) : p);
 		if (selected) selected = moved(selected);
-		if (moved(open) !== open) path = moved(open);
+		// open may be a parent of it by now: a change event during the move makes the Finder climb
+		if (moved(was) !== was && isWithin(was, open)) path = moved(was);
 	}
 	const moveInto = (from: string, folder: string) =>
 		moveTo(from, joinPath(folder, from.slice(from.lastIndexOf('/') + 1)));
@@ -265,13 +272,14 @@
 
 	/** Checks a name typed for an entry of `folder`; `own` is the entry's current name when renaming. */
 	function nameIn(folder: string, own = '') {
-		const taken = new Set(cache.dir(folder).entries?.map((e) => e.name));
+		// read on each check: the folder of a search result starts listing only now
+		const dir = cache.dir(folder);
 		return (name: string) =>
 			!name
 				? 'Enter a name.'
 				: name.includes('/') || name === '.' || name === '..'
 					? `"${name}" can't be used as a name.`
-					: taken.has(name) && name !== own
+					: name !== own && dir.entries?.some((e) => e.name === name)
 						? `The name "${name}" is already taken.`
 						: undefined;
 	}
@@ -314,8 +322,15 @@
 	}
 
 	async function upload(files: File[], folder: string) {
-		const taken = new Set(cache.dir(folder).entries?.map((e) => e.name));
-		const clashes = files.filter((f) => taken.has(f.name));
+		let clashes: File[] = [];
+		const checked = await attempt(`upload to ${folder}`, async () => {
+			// asked now: the listing on screen may miss a file this would replace
+			const kinds = new Map((await fs.list(folder)).map((e) => [e.name, e.kind]));
+			clashes = files.filter((f) => kinds.has(f.name));
+			const blocked = clashes.find((f) => kinds.get(f.name) === 'directory');
+			if (blocked) throw new Error(`"${blocked.name}" is a folder there`);
+		});
+		if (!checked) return;
 		if (clashes.length > 0) {
 			const yes = await asker?.ask({
 				title:
@@ -330,8 +345,8 @@
 		}
 		for (const file of files) {
 			const to = joinPath(folder, file.name);
-			const bytes = new Uint8Array(await file.arrayBuffer());
-			if (!(await attempt(`upload ${to}`, () => fs.write?.(to, bytes)))) return;
+			const write = async () => fs.write?.(to, new Uint8Array(await file.arrayBuffer()));
+			if (!(await attempt(`upload ${to}`, write))) return;
 		}
 	}
 
@@ -627,7 +642,7 @@
 	/>
 
 	{#if statusbar}
-		<div class="status">
+		<div class="status" role="status" aria-busy={results ? !results.done : undefined}>
 			{#if notice?.at === open}
 				<span role="alert">{notice.text}</span>
 			{:else if status}

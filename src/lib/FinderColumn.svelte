@@ -104,6 +104,7 @@
 		aria-controls={id}
 		aria-valuenow={rendered}
 		aria-valuemin={96}
+		aria-valuetext="{rendered} pixels"
 		tabindex="0"
 		onpointerdown={(e) => {
 			if (e.button !== 0) return;
