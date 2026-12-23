@@ -46,7 +46,7 @@ In the tree, a string or `Uint8Array` is a file and an object is a directory. Th
 
 The arrow keys move focus to the nearest entry in that direction on screen, in every view and in search results, and follow the layout under `dir="rtl"`. They move focus only: `selected` stays where it was. An arrow with Shift, Alt, Ctrl or Meta held is left alone.
 
-`selected` is a **path**, not an entry. It stays with its folder: the highlight shows while that folder is open (or while it is a search match) and comes back when you return to it. The Finder changes it when the user clicks an entry, picks a file in Go to folder, or moves the selected entry; set it to `null` yourself to clear it.
+`selected` is a **path**, not an entry. It stays with its folder: the highlight shows while that folder is open (or while it is a search match) and comes back when you return to it. The Finder changes it when the user clicks an entry, picks a file in Go to folder, creates a folder, or moves or deletes the selected entry; set it to `null` yourself to clear it.
 
 ```svelte
 <script lang="ts">
@@ -93,7 +93,7 @@ Cmd+Shift+G (Ctrl+Shift+G elsewhere) while the Finder has focus, the toolbar's G
 
 `group="modified"` puts the list view's entries under Finder's date headings: Today, Yesterday, Previous 7 Days, Previous 30 Days, then this year's months, then years. Entries keep their usual order inside each group; search results stay ungrouped.
 
-Grouping uses [`Temporal`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal), without a polyfill. Chrome and Edge 144+ and Firefox 139+ have it; Safari (macOS and iOS) does not yet, only its Technology Preview. Where `Temporal` is missing the list stays flat; nothing throws. Load a polyfill yourself if you need groups there.
+Grouping uses [`Temporal`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal), without a polyfill. Chrome and Edge 144+, Firefox 139+ and Safari 27.3+ (macOS and iOS) have it. Where `Temporal` is missing the list stays flat; nothing throws. Load a polyfill yourself if you need groups there.
 
 ### Links
 
@@ -199,11 +199,11 @@ Without `search`, typing in the search field walks the tree under `root` with `l
 
 With `read`, the columns view's built-in pane shows a selected image (png, jpg, gif, webp, avif, svg) through a blob URL, and the first lines of a text file. Without it, or for anything else, it shows the icon and the file's kind, size and date.
 
-With `move`, entries can be dragged onto a folder (in every view) or onto a level of the path bar. The Finder calls `move(from, joinPath(folder, name))`, refuses a folder into itself or its own subfolder, and lists again; a failed move shows its message in the status bar. `move` must reject when the target exists. Without `move` nothing is draggable. A drag between two Finders works when both browse the same `fs` object.
+With `move`, entries can be dragged onto a folder (in every view) or onto a level of the path bar. The Finder calls `move(from, joinPath(folder, name))`, refuses a folder into itself or its own subfolder, and lists again, after a failed move too, whose message shows in the status bar. `move` must reject when the target exists. Without `move` nothing is draggable. A drag between two Finders works when both browse the same `fs` object.
 
 ### Context menu
 
-A right-click (or the context-menu key) opens the Finder's own menu instead of the browser's. On an entry: Open (a folder, or a file when there is `onopen` or `href`), Rename… with `move`, Delete… with `remove`, and Copy path. On a folder's empty space (the column under the pointer in the columns view): New folder… with `mkdir`, Upload files… with `write`, and Copy path. Each item shows only when what it needs is there. Rename and New folder ask for a name and refuse one the folder already lists; Delete asks first; an upload over a listed name asks before replacing. A failure shows in the status bar.
+A right-click (or the context-menu key) opens the Finder's own menu instead of the browser's. On an entry: Open (a folder, or a file when there is `onopen` or `href`), Rename… with `move`, Delete… with `remove`, and Copy path. On a folder's empty space (the column under the pointer in the columns view): New folder… with `mkdir`, Upload files… with `write`, and Copy path. Each item shows only when what it needs is there. Rename and New folder ask for a name and refuse one the folder already lists; Delete asks first; an upload lists the folder again, asks before replacing a file and refuses to replace a folder. A failure shows in the status bar.
 
 Add your own items with `menuitems`; they come last. `entry` is null on empty space.
 
@@ -315,6 +315,9 @@ export const httpFS = (base: string): FinderFS => ({
 | `onopen`              | `(entry: E) => void`                                                    |                        |
 | `href`                | `(entry: E) => string \| undefined` (renders `<a href>`, open on click) |                        |
 | `onentrycontextmenu`  | `(entry: E, event: MouseEvent) => void`                                 |                        |
+| `onfoldercontextmenu` | `(folder: string, event: MouseEvent) => void`                           |                        |
+| `menu`                | `boolean` (the built-in context menu)                                   | `true`                 |
+| `menuitems`           | `(entry: E \| null, folder: string) => FinderMenuItem[]`                |                        |
 | `entryclass`          | `(entry: E) => string \| undefined`                                     |                        |
 | `entrystyle`          | `(entry: E) => string \| undefined`                                     |                        |
 | `meta`                | `Snippet<[E, FinderView]>`                                              |                        |
@@ -334,21 +337,22 @@ Reached with `bind:this`: `refresh()` lists the visible directories again and re
 
 The Finder ships a neutral light look. Every colour, font and size is a custom property with that look as its fallback; set them on any ancestor.
 
-| Variable                | Default                    | Paints                                              |
-| ----------------------- | -------------------------- | --------------------------------------------------- |
-| `--finder-bg`           | `oklch(1 0 0)`             | Window background, the search field                 |
-| `--finder-fg`           | `oklch(0.145 0 0)`         | Names, the current path crumb                       |
-| `--finder-muted-fg`     | `oklch(0.556 0 0)`         | Sizes, dates, chevrons, the status bar              |
-| `--finder-border`       | `oklch(0.922 0 0)`         | Toolbar, list, column and status bar rules          |
-| `--finder-hover-bg`     | `oklch(0.97 0 0)`          | Hovered rows, the pressed view button, open folders |
-| `--finder-selected-bg`  | `oklch(0.205 0 0)`         | The selected entry                                  |
-| `--finder-selected-fg`  | `oklch(0.985 0 0)`         | Text on the selected entry                          |
-| `--finder-accent`       | `oklch(0.556 0 0 / 0.2)`   | The fill of folder icons                            |
-| `--finder-font`         | `ui-sans-serif, system-ui` | The toolbar, headers, kinds and dates               |
-| `--finder-mono`         | `ui-monospace, Menlo`      | Entry names and path crumbs                         |
-| `--finder-radius`       | `0`                        | Corners of the window, rows and buttons             |
-| `--finder-column-width` | `16rem`                    | Each column in the columns view, until dragged      |
-| `--finder-icon-size`    | `3.5rem`                   | Large icons: the icons view and the detail pane     |
+| Variable                | Default                     | Paints                                                     |
+| ----------------------- | --------------------------- | ---------------------------------------------------------- |
+| `--finder-bg`           | `oklch(1 0 0)`              | Window background, the search field                        |
+| `--finder-fg`           | `oklch(0.145 0 0)`          | Names, the current path crumb                              |
+| `--finder-muted-fg`     | `oklch(0.556 0 0)`          | Sizes, dates, chevrons, the status bar                     |
+| `--finder-border`       | `oklch(0.922 0 0)`          | Toolbar, list, column and status bar rules                 |
+| `--finder-hover-bg`     | `oklch(0.97 0 0)`           | Hovered rows, the pressed view button, open folders        |
+| `--finder-selected-bg`  | `oklch(0.205 0 0)`          | The selected entry                                         |
+| `--finder-selected-fg`  | `oklch(0.985 0 0)`          | Text on the selected entry                                 |
+| `--finder-accent`       | `oklch(0.556 0 0 / 0.2)`    | The fill of folder icons                                   |
+| `--finder-danger`       | `oklch(0.577 0.245 27.325)` | Delete in the context menu, the Delete and Replace buttons |
+| `--finder-font`         | `ui-sans-serif, system-ui`  | The toolbar, headers, kinds and dates                      |
+| `--finder-mono`         | `ui-monospace, Menlo`       | Entry names and path crumbs                                |
+| `--finder-radius`       | `0`                         | Corners of the window, rows and buttons                    |
+| `--finder-column-width` | `16rem`                     | Each column in the columns view, until dragged             |
+| `--finder-icon-size`    | `3.5rem`                    | Large icons: the icons view and the detail pane            |
 
 ```css
 .my-finder {

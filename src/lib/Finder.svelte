@@ -65,7 +65,7 @@
 		path?: string;
 		/** How the open directory is laid out. */
 		view?: FinderView;
-		/** Path of the selected entry. Shown while its folder is open (or it matches the search); the Finder changes it on a click, a Go to folder file pick or a move, else only the consumer does. */
+		/** Path of the selected entry. Shown while its folder is open (or it matches the search); the Finder changes it on a click, a Go to folder file pick, a new folder, a move or a delete, else only the consumer does. */
 		selected?: string | null;
 		/** The search text; non-empty shows matches under `root` instead of the folder. */
 		query?: string;
