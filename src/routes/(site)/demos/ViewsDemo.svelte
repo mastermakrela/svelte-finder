@@ -32,8 +32,10 @@
 			onclick={() => {
 				grouped = !grouped;
 				if (grouped) view = 'list';
-			}}>By date</Button
+			}}
 		>
+			By date
+		</Button>
 		<code class="ml-auto truncate px-2 font-mono text-[12.5px] text-muted-foreground">{path}</code>
 	{/snippet}
 	<Finder

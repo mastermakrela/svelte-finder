@@ -8,5 +8,6 @@ Prose with `backticked` words set as code chips.
 	let { text }: { text: string } = $props();
 </script>
 
-{#each chips(text) as part, index (index)}{#if index % 2}<code class={CHIP}>{part}</code
-		>{:else}{part}{/if}{/each}
+{#each chips(text) as part, index (index)}{#if index % 2}<code class={CHIP}>
+			{part}
+		</code>{:else}{part}{/if}{/each}
