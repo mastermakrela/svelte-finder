@@ -1,6 +1,7 @@
 import { InMemoryFs } from 'just-bash';
 import type { IFileSystem } from 'just-bash';
-import type { FileSystem } from 'modern-monaco';
+// not from 'modern-monaco': its types re-export this one in a way that is `any` under NodeNext
+import type { FileSystem } from 'modern-monaco/workspace';
 import { describe, expect, it } from 'vitest';
 import { joinPath, parentPath, type FinderFS } from '../fs.js';
 import { justBashFS } from './just-bash.js';
@@ -201,5 +202,40 @@ describe.each([
 		expect(new TextDecoder().decode(await fs.read!('/made/f.txt'))).toBe('hi');
 		await fs.remove!('/made');
 		expect((await fs.list('/')).map((e) => e.name)).not.toContain('made');
+	});
+
+	it('refuses to write a file over a folder and keeps what is in it', async () => {
+		const fs = make();
+		await expect((async () => fs.write!('/src', new Uint8Array(1)))()).rejects.toThrow();
+		expect((await fs.list('/src')).map((e) => e.name).sort()).toEqual(['app.ts', 'lib']);
+	});
+});
+
+describe('justBashFS links', () => {
+	const linked = async () => {
+		const inner = new InMemoryFs({ '/real/a.ts': 'a', '/b.ts': 'b' });
+		await inner.symlink('/real', '/link');
+		await inner.symlink('/gone', '/dead');
+		return justBashFS(inner);
+	};
+
+	it('lists a link as what it points at, and a dead one as a file', async () => {
+		const got = (await (await linked()).list('/')).filter((e) => e.symlink);
+		expect(got.map((e) => [e.name, e.kind]).sort()).toEqual([
+			['dead', 'file'],
+			['link', 'directory']
+		]);
+	});
+
+	it('deletes the link, not what it points at', async () => {
+		const fs = await linked();
+		await fs.remove!('/link');
+		expect((await fs.list('/real')).map((e) => e.name)).toEqual(['a.ts']);
+	});
+
+	it('refuses to move onto a dead link', async () => {
+		const fs = await linked();
+		await expect(fs.move!('/b.ts', '/dead')).rejects.toThrow();
+		expect((await fs.list('/')).map((e) => e.name)).toContain('b.ts');
 	});
 });
