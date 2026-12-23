@@ -260,7 +260,7 @@
 	let uploadTo = '/';
 
 	/** Checks a name typed for an entry of `folder`; `own` is the entry's current name when renaming. */
-	function nameIn(folder: string, own?: string) {
+	function nameIn(folder: string, own = '') {
 		const taken = new Set(cache.dir(folder).entries?.map((e) => e.name));
 		return (name: string) =>
 			!name
@@ -344,7 +344,7 @@
 			? parentPath(entry.path)
 			: (event.target.closest<HTMLElement>('[data-folder]')?.dataset.folder ?? open);
 		const from = event.target.closest<HTMLElement>('a[href], button') ?? finder;
-		const item = (label: string, onselect: () => unknown, danger?: boolean) => ({
+		const item = (label: string, onselect: () => unknown, danger = false) => ({
 			label,
 			onselect: () => void onselect(),
 			danger

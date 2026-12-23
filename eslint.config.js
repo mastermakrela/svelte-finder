@@ -32,5 +32,17 @@ export default defineConfig(
 				parser: ts.parser
 			}
 		}
+	},
+	{
+		files: ['src/lib/**/*.svelte'],
+		rules: {
+			'no-restricted-syntax': [
+				'error',
+				{
+					selector: ':function > Identifier[optional=true]',
+					message: 'Svelte before 5.56 leaves the `?` in the output. Give the parameter a default.'
+				}
+			]
+		}
 	}
 );
