@@ -31,6 +31,15 @@ describe('modernMonacoFS over a real workspace', () => {
 		await expect(fs.list('/app')).rejects.toThrow();
 	});
 
+	test('a watcher hears of a deleted folder only once all of it is gone', async () => {
+		const { fs, raw } = await workspace('/app/deep/a.ts', '/app/b.ts', '/other/app.ts');
+		const left: Promise<string[]>[] = [];
+		fs.watch!('/', () => left.push(raw.readDirectory('/').then((all) => all.map(([n]) => n))));
+		await fs.remove!('/app');
+		expect(left.length).toBeGreaterThan(0);
+		for (const names of await Promise.all(left)) expect(names).toEqual(['other']);
+	});
+
 	test('deletes a single file', async () => {
 		const { fs, names } = await workspace('/a.ts', '/a.ts.bak');
 		await fs.remove!('/a.ts');

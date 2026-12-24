@@ -34,13 +34,19 @@ export function modernMonacoFS(fs: ModernMonacoFileSystem): FinderFS {
 		stored.get(path) ??
 		joinPath(at(parentPath(path)), encodeName(path.slice(path.lastIndexOf('/') + 1)));
 
-	// one by one: modern-monaco's recursive delete takes every path that starts with the folder's,
-	// so deleting /app would delete /app.css and /app2 too
-	const removeAll = async (path: string, remove: (path: string) => Promise<void>) => {
+	type Delete = NonNullable<ModernMonacoFileSystem['delete']>;
+	const removeAll = async (path: string, remove: Delete) => {
 		const { type } = await fs.stat(path);
-		if (type & 2 && !(type & 64))
-			for (const [name] of await fs.readDirectory(path))
-				await removeAll(joinPath(path, name), remove);
+		if (!(type & 2) || type & 64) return remove(path);
+		const url = new URL(path, 'file:///').href;
+		const name = url.slice(url.lastIndexOf('/') + 1);
+		const siblings = await fs.readDirectory(parentPath(path));
+		// modern-monaco's recursive delete takes every path that starts with the folder's, so with
+		// /app it would take /app.css and /app2: empty the folder one by one when there are such names
+		if (siblings.filter(([sibling]) => sibling.startsWith(name)).length === 1)
+			return remove(path, { recursive: true });
+		for (const [child] of await fs.readDirectory(path))
+			await removeAll(joinPath(path, child), remove);
 		await remove(path);
 	};
 
