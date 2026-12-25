@@ -29,8 +29,10 @@
 				class={LINK}
 				href="https://www.npmjs.com/package/svelte-finder"
 				rel="noreferrer"
-				target="_blank">npm</a
+				target="_blank"
 			>
+				npm
+			</a>
 		</nav>
 
 		<div class="ml-auto flex items-center gap-1 min-[760px]:ml-0">

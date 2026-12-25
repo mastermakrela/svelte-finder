@@ -12,7 +12,14 @@
 	import FinderIcons from './FinderIcons.svelte';
 	import FinderList from './FinderList.svelte';
 	import FinderMenu, { type FinderMenuItem } from './FinderMenu.svelte';
-	import { joinPath, parentPath, type FinderEntry, type FinderFS } from './fs.js';
+	import {
+		cleanPath,
+		isWithin,
+		joinPath,
+		parentPath,
+		type FinderEntry,
+		type FinderFS
+	} from './fs.js';
 	import Icon, { type IconName } from './Icon.svelte';
 	import {
 		FinderCache,
@@ -58,7 +65,7 @@
 		path?: string;
 		/** How the open directory is laid out. */
 		view?: FinderView;
-		/** Path of the selected entry. Shown while its folder is open (or it matches the search); the Finder changes it on a click, a Go to folder file pick or a move, else only the consumer does. */
+		/** Path of the selected entry. Shown while its folder is open (or it matches the search); the Finder changes it on a click, a Go to folder file pick, a new folder, a move or a delete, else only the consumer does. */
 		selected?: string | null;
 		/** The search text; non-empty shows matches under `root` instead of the folder. */
 		query?: string;
@@ -110,8 +117,7 @@
 		{ id: 'columns', label: 'Columns', icon: 'columns' }
 	];
 
-	// Absolute, no trailing slash, whatever the consumer passed.
-	const root = $derived('/' + rootProp.replace(/^\/+|\/+$/g, ''));
+	const root = $derived(cleanPath(rootProp));
 	const cache = $derived(new FinderCache(fs));
 	const read = $derived(fs.read?.bind(fs));
 	$effect(() => {
@@ -119,10 +125,10 @@
 		return () => c.dispose();
 	});
 
-	// Normalised like root; a path outside root falls back to root rather than escaping it.
+	// A path outside root falls back to root rather than escaping it.
 	const open = $derived.by(() => {
-		const p = '/' + path.replace(/^\/+|\/+$/g, '');
-		return p === root || p.startsWith(root === '/' ? '/' : `${root}/`) ? p : root;
+		const p = cleanPath(path);
+		return isWithin(p, root) ? p : root;
 	});
 	const levels = $derived.by(() => {
 		const out = [root];
@@ -183,7 +189,8 @@
 		climbing = true;
 		path = parentPath(open);
 	});
-	$effect(() => cache.show(view === 'columns' ? levels : [open]));
+	const visible = $derived(view === 'columns' ? levels : [open]);
+	$effect(() => cache.show(visible));
 
 	const q = $derived(searchable ? query.trim() : '');
 	const results = $derived(q ? cache.search(root, q) : null);
@@ -192,10 +199,13 @@
 		if (!q) cache.stopSearch();
 	});
 
+	// apart from the effect below: one that creates a Dir doesn't track the state the Dir creates
+	const dirs = $derived((results ? [open] : visible).map((p) => cache.dir(p)));
 	// navigating removes the focused entry or crumb (or the entry Go to folder hands focus back to), or
-	// disables the focused Back or Forward: keep focus in the Finder, where Cmd+Shift+G still reaches
+	// disables the focused Back or Forward, and a change removes the entry it was made on: keep focus in
+	// the Finder, where Cmd+Shift+G still reaches
 	$effect.pre(() => {
-		void [open, q];
+		void [open, q, matches, dirs.map((d) => d.entries)];
 		if (!finder?.contains(document.activeElement)) return;
 		void tick().then(() => {
 			const at = document.activeElement;
@@ -227,28 +237,29 @@
 	/** A failed change's message, shown in the status bar while its folder stays open. */
 	let notice = $state<{ at: string; text: string }>();
 
-	/** Run a change to the fs; a failure shows in the status bar. */
+	/** Run a change to the fs and list again; a failure, which may have done part of it, shows in the status bar. */
 	async function attempt(what: string, change: () => unknown): Promise<boolean> {
 		const at = open;
 		try {
 			await change();
+			notice = undefined;
+			return true;
 		} catch (err) {
 			notice = { at, text: `Couldn't ${what}: ${err instanceof Error ? err.message : err}` };
 			return false;
+		} finally {
+			refresh();
 		}
-		notice = undefined;
-		refresh();
-		return true;
 	}
-
-	const inside = (p: string, of: string) => p === of || p.startsWith(`${of}/`);
 
 	/** Move `from` to the full path `to`, then follow it: the selection, and the open path if it was inside. */
 	async function moveTo(from: string, to: string) {
+		const was = open;
 		if (!(await attempt(`move ${from}`, () => fs.move?.(from, to)))) return;
-		const moved = (p: string) => (inside(p, from) ? to + p.slice(from.length) : p);
+		const moved = (p: string) => (isWithin(p, from) ? to + p.slice(from.length) : p);
 		if (selected) selected = moved(selected);
-		if (moved(open) !== open) path = moved(open);
+		// open may be a parent of it by now: a change event during the move makes the Finder climb
+		if (moved(was) !== was && isWithin(was, open)) path = moved(was);
 	}
 	const moveInto = (from: string, folder: string) =>
 		moveTo(from, joinPath(folder, from.slice(from.lastIndexOf('/') + 1)));
@@ -260,14 +271,15 @@
 	let uploadTo = '/';
 
 	/** Checks a name typed for an entry of `folder`; `own` is the entry's current name when renaming. */
-	function nameIn(folder: string, own?: string) {
-		const taken = new Set(cache.dir(folder).entries?.map((e) => e.name));
+	function nameIn(folder: string, own = '') {
+		// read on each check: the folder of a search result starts listing only now
+		const dir = cache.dir(folder);
 		return (name: string) =>
 			!name
 				? 'Enter a name.'
 				: name.includes('/') || name === '.' || name === '..'
 					? `"${name}" can't be used as a name.`
-					: taken.has(name) && name !== own
+					: name !== own && dir.entries?.some((e) => e.name === name)
 						? `The name "${name}" is already taken.`
 						: undefined;
 	}
@@ -306,12 +318,19 @@
 		});
 		if (yes == null) return;
 		if (!(await attempt(`delete ${entry.path}`, () => fs.remove?.(entry.path)))) return;
-		if (selected && inside(selected, entry.path)) selected = null;
+		if (selected && isWithin(selected, entry.path)) selected = null;
 	}
 
 	async function upload(files: File[], folder: string) {
-		const taken = new Set(cache.dir(folder).entries?.map((e) => e.name));
-		const clashes = files.filter((f) => taken.has(f.name));
+		let clashes: File[] = [];
+		const checked = await attempt(`upload to ${folder}`, async () => {
+			// asked now: the listing on screen may miss a file this would replace
+			const kinds = new Map((await fs.list(folder)).map((e) => [e.name, e.kind]));
+			clashes = files.filter((f) => kinds.has(f.name));
+			const blocked = clashes.find((f) => kinds.get(f.name) === 'directory');
+			if (blocked) throw new Error(`"${blocked.name}" is a folder there`);
+		});
+		if (!checked) return;
 		if (clashes.length > 0) {
 			const yes = await asker?.ask({
 				title:
@@ -326,8 +345,8 @@
 		}
 		for (const file of files) {
 			const to = joinPath(folder, file.name);
-			const bytes = new Uint8Array(await file.arrayBuffer());
-			if (!(await attempt(`upload ${to}`, () => fs.write?.(to, bytes)))) return;
+			const write = async () => fs.write?.(to, new Uint8Array(await file.arrayBuffer()));
+			if (!(await attempt(`upload ${to}`, write))) return;
 		}
 	}
 
@@ -344,7 +363,7 @@
 			? parentPath(entry.path)
 			: (event.target.closest<HTMLElement>('[data-folder]')?.dataset.folder ?? open);
 		const from = event.target.closest<HTMLElement>('a[href], button') ?? finder;
-		const item = (label: string, onselect: () => unknown, danger?: boolean) => ({
+		const item = (label: string, onselect: () => unknown, danger = false) => ({
 			label,
 			onselect: () => void onselect(),
 			danger
@@ -623,7 +642,7 @@
 	/>
 
 	{#if statusbar}
-		<div class="status">
+		<div class="status" role="status" aria-busy={results ? !results.done : undefined}>
 			{#if notice?.at === open}
 				<span role="alert">{notice.text}</span>
 			{:else if status}

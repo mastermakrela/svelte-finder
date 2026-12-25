@@ -98,9 +98,9 @@
 							</div>
 						</td>
 						{#each columns as column, i (i)}
-							<td class={['muted', { num: column.align === 'end' }]}
-								>{@render column.cell(entry)}</td
-							>
+							<td class={['muted', { num: column.align === 'end' }]}>
+								{@render column.cell(entry)}
+							</td>
 						{/each}
 						<td class="num muted">{entry.kind === 'file' ? fmtBytes(entry.size) : '—'}</td>
 						<td class="muted modified">{fmtDate(entry.modified)}</td>

@@ -30,6 +30,11 @@
 			'Text on the selected entry; its muted text is mixed from it.'
 		],
 		['--finder-accent', 'oklch(0.556 0 0 / 0.2)', 'The fill of folder icons.'],
+		[
+			'--finder-danger',
+			'oklch(0.577 0.245 27.325)',
+			'Delete in the context menu, and the Delete and Replace buttons.'
+		],
 		['--finder-font', 'ui-sans-serif, system-ui', 'The toolbar, headers, kinds and dates.'],
 		['--finder-mono', 'ui-monospace, Menlo', 'Entry names and the path crumbs below the root.'],
 		['--finder-radius', '0', 'Corners of the window, rows and buttons.'],

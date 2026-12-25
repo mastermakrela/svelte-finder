@@ -1,6 +1,6 @@
 import type { Snippet } from 'svelte';
 import { sortEntries } from './format.js';
-import { parentPath, type FinderEntry, type FinderFS } from './fs.js';
+import { isWithin, parentPath, type FinderEntry, type FinderFS } from './fs.js';
 
 export type View = 'icons' | 'list' | 'columns';
 
@@ -265,7 +265,7 @@ export class Mover {
 	#accepts(folder: string) {
 		if (dragged?.fs !== this.#fs) return false;
 		const from = dragged.path;
-		return folder !== from && !folder.startsWith(`${from}/`) && parentPath(from) !== folder;
+		return !isWithin(folder, from) && parentPath(from) !== folder;
 	}
 
 	source(path: string) {

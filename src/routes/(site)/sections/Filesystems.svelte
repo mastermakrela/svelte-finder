@@ -75,8 +75,10 @@ export const httpFS = (base: string): FinderFS => ({
 		/>
 		<a
 			class="underline underline-offset-4 hover:text-foreground"
-			href="https://mastermakrela.github.io/modern-monaco-svelte/">modern-monaco-svelte docs</a
+			href="https://mastermakrela.github.io/modern-monaco-svelte/"
 		>
+			modern-monaco-svelte docs
+		</a>
 	</p>
 	<ClientOnly
 		name="modern-monaco"

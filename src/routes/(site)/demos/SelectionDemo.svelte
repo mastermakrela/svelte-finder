@@ -48,15 +48,17 @@
 	</Finder>
 	{#snippet footer()}
 		<div class="flex items-center gap-1 px-2 py-2 text-[13px]">
-			<Button variant="ghost" size="sm" disabled={index <= 0} onclick={() => finder?.back()}
-				>Back</Button
-			>
+			<Button variant="ghost" size="sm" disabled={index <= 0} onclick={() => finder?.back()}>
+				Back
+			</Button>
 			<Button
 				variant="ghost"
 				size="sm"
 				disabled={index >= paths.length - 1}
-				onclick={() => finder?.forward()}>Forward</Button
+				onclick={() => finder?.forward()}
 			>
+				Forward
+			</Button>
 			<ol class="flex min-w-0 flex-1 gap-1 overflow-x-auto" aria-label="History">
 				{#each paths as path, i (i)}
 					<li class="shrink-0">
@@ -67,8 +69,10 @@
 								i === index ? 'bg-muted text-foreground' : 'text-muted-foreground'
 							]}
 							aria-current={i === index ? 'step' : undefined}
-							onclick={() => finder?.go(i)}>{path}</button
+							onclick={() => finder?.go(i)}
 						>
+							{path}
+						</button>
 					</li>
 				{/each}
 			</ol>

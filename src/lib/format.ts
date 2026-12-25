@@ -18,7 +18,6 @@ export function fmtDate(ms: number | undefined): string {
 	return ms === undefined ? '—' : new Date(ms).toLocaleString();
 }
 
-/** Lower-case extension without the dot; `''` for none and for dotfiles like `.gitignore`. */
 /** Extensions every current browser renders in an `<img>`, with the type the blob needs to render. */
 const IMAGES: Record<string, string> = {
 	png: 'image/png',
@@ -33,6 +32,7 @@ const IMAGES: Record<string, string> = {
 /** The MIME type of a file name the browser shows as an image, else undefined. */
 export const imageType = (name: string): string | undefined => IMAGES[extensionOf(name)];
 
+/** Lower-case extension without the dot; `''` for none and for dotfiles like `.gitignore`. */
 export function extensionOf(name: string): string {
 	const dot = name.lastIndexOf('.');
 	return dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
