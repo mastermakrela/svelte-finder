@@ -34,27 +34,24 @@ export function modernMonacoFS(fs: ModernMonacoFileSystem): FinderFS {
 		stored.get(path) ??
 		joinPath(at(parentPath(path)), encodeName(path.slice(path.lastIndexOf('/') + 1)));
 
-	type Delete = NonNullable<ModernMonacoFileSystem['delete']>;
-	const removeAll = async (path: string, remove: Delete) => {
+	const removeAll = async (path: string): Promise<void> => {
 		const { type } = await fs.stat(path);
-		if (!(type & 2) || type & 64) return remove(path);
+		if (!(type & 2) || type & 64) return fs.delete!(path);
 		const url = new URL(path, 'file:///').href;
 		const name = url.slice(url.lastIndexOf('/') + 1);
 		const siblings = await fs.readDirectory(parentPath(path));
 		// modern-monaco's recursive delete takes every path that starts with the folder's, so with
 		// /app it would take /app.css and /app2: empty the folder one by one when there are such names
 		if (siblings.filter(([sibling]) => sibling.startsWith(name)).length === 1)
-			return remove(path, { recursive: true });
-		for (const [child] of await fs.readDirectory(path))
-			await removeAll(joinPath(path, child), remove);
-		await remove(path);
+			return fs.delete!(path, { recursive: true });
+		for (const [child] of await fs.readDirectory(path)) await removeAll(joinPath(path, child));
+		await fs.delete!(path);
 	};
 
-	const { rename } = fs;
-	const remove = fs.delete?.bind(fs);
 	return {
 		async list(path) {
-			const entries = await fs.readDirectory(at(path));
+			const dir = at(path);
+			const entries = await fs.readDirectory(dir);
 			return Promise.all(
 				entries.map(async ([storedName, type]): Promise<FinderEntry> => {
 					const name = decodeName(storedName);
@@ -65,7 +62,7 @@ export function modernMonacoFS(fs: ModernMonacoFileSystem): FinderFS {
 						kind: type & 2 ? 'directory' : 'file',
 						symlink: (type & 64) !== 0
 					};
-					stored.set(entry.path, joinPath(at(path), storedName));
+					stored.set(entry.path, joinPath(dir, storedName));
 					try {
 						const s = await fs.stat(at(entry.path));
 						entry.size = s.size;
@@ -80,15 +77,15 @@ export function modernMonacoFS(fs: ModernMonacoFileSystem): FinderFS {
 		watch: (path, onChange) => fs.watch(at(path), { recursive: true }, () => onChange()),
 		read: fs.readFile && (async (path) => fs.readFile!(at(path))),
 		move:
-			rename &&
+			fs.rename &&
 			(async (from, to) => {
 				// modern-monaco would lose the folder's contents, or never finish
 				if (to.startsWith(`${from}/`)) throw new Error(`Can't move ${from} into itself`);
 				// rejects when the target exists unless asked to overwrite, which this never does
-				await rename.call(fs, at(from), at(to));
+				await fs.rename!(at(from), at(to));
 			}),
 		mkdir: fs.createDirectory && (async (path) => fs.createDirectory!(at(path))),
-		remove: remove && ((path) => removeAll(at(path), remove)),
+		remove: fs.delete && ((path) => removeAll(at(path))),
 		write: fs.writeFile && (async (path, content) => fs.writeFile!(at(path), content))
 	};
 }

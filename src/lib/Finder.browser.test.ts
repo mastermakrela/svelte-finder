@@ -415,10 +415,7 @@ describe('uploads', () => {
 	function pick(root: HTMLElement, ...files: File[]) {
 		const input = root.querySelector<HTMLInputElement>('input[type="file"]');
 		if (!input) throw new Error('no file input');
-		const data = new DataTransfer();
-		for (const file of files) data.items.add(file);
-		input.files = data.files;
-		input.dispatchEvent(new Event('change', { bubbles: true }));
+		return userEvent.upload(input, files);
 	}
 	const text = async (fs: ReturnType<typeof memoryFS>, path: string) =>
 		new TextDecoder().decode(await fs.read(path));
@@ -429,12 +426,12 @@ describe('uploads', () => {
 		const { screen, root, entry } = await mount({ view: 'list', fs: { ...fs, watch: undefined } });
 		await entry('/a.txt');
 		fs.write('/late.txt', 'theirs');
-		pick(root, new File(['mine'], 'late.txt'));
+		await pick(root, new File(['mine'], 'late.txt'));
 		await expect.element(screen.getByText('Replace "late.txt"?')).toBeVisible();
 		await screen.getByRole('button', { name: 'Cancel' }).click();
 		expect(await text(fs, '/late.txt')).toBe('theirs');
 
-		pick(root, new File(['mine'], 'late.txt'));
+		await pick(root, new File(['mine'], 'late.txt'));
 		await screen.getByRole('button', { name: 'Replace' }).click();
 		await expect.poll(() => text(fs, '/late.txt')).toBe('mine');
 	});
@@ -447,7 +444,7 @@ describe('uploads', () => {
 			fs: { ...fs, write: (path: string) => void writes.push(path) }
 		});
 		await entry('/a.txt');
-		pick(root, new File(['x'], 'new.txt'), new File(['x'], 'docs'));
+		await pick(root, new File(['x'], 'new.txt'), new File(['x'], 'docs'));
 		await expect
 			.element(screen.getByRole('alert'))
 			.toHaveTextContent('Couldn\'t upload to /: "docs" is a folder there');
@@ -455,16 +452,16 @@ describe('uploads', () => {
 	});
 });
 
-describe('the open folder and focus after a change', () => {
-	async function menu(
-		{ screen, entry }: Awaited<ReturnType<typeof mount>>,
-		path: string,
-		item: string
-	) {
-		await userEvent.click(await entry(path), { button: 'right' });
-		await screen.getByRole('menuitem', { name: item }).click();
-	}
+async function menu(
+	{ screen, entry }: Awaited<ReturnType<typeof mount>>,
+	path: string,
+	item: string
+) {
+	await userEvent.click(await entry(path), { button: 'right' });
+	await screen.getByRole('menuitem', { name: item }).click();
+}
 
+describe('the open folder and focus after a change', () => {
 	test('renaming the open folder keeps it open', async () => {
 		const fs = memoryFS(TREE);
 		const finder = await mount({
@@ -511,8 +508,7 @@ describe('the open folder and focus after a change', () => {
 					fs.remove(`${path}/x.md`);
 					throw new Error('disk full');
 				}
-			},
-			path: '/'
+			}
 		});
 		await menu(finder, '/docs', 'Delete…');
 		fs.write('/late.txt', '');
@@ -525,13 +521,10 @@ describe('the open folder and focus after a change', () => {
 });
 
 test('a search result is renamed with the same name check as a listed entry', async () => {
-	const { screen, entry } = await mount({
-		view: 'list',
-		tree: { docs: { 'x.md': '', 'y.md': '' } }
-	});
+	const finder = await mount({ view: 'list', tree: { docs: { 'x.md': '', 'y.md': '' } } });
+	const { screen } = finder;
 	await screen.getByRole('searchbox').fill('x.md');
-	await userEvent.click(await entry('/docs/x.md'), { button: 'right' });
-	await screen.getByRole('menuitem', { name: 'Rename…' }).click();
+	await menu(finder, '/docs/x.md', 'Rename…');
 	await screen.getByRole('textbox', { name: 'Rename "x.md"' }).fill('y.md');
 	await userEvent.keyboard('{Enter}');
 	await expect.element(screen.getByText('The name "y.md" is already taken.')).toBeVisible();
