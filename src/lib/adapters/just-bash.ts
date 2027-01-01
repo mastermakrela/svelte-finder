@@ -1,4 +1,4 @@
-import { joinPath, type FinderEntry, type FinderFS } from '../fs.js';
+import { joinPath, parentPath, type FinderEntry, type FinderFS } from '../fs.js';
 
 /** The slice of just-bash's `IFileSystem` the adapter uses (no dependency on the package). */
 export interface JustBashFileSystem {
@@ -16,17 +16,27 @@ export interface JustBashFileSystem {
 }
 
 export function justBashFS(fs: JustBashFileSystem): FinderFS {
-	const { exists, mv, rm } = fs;
+	const { exists, mv, rm, writeFile } = fs;
 	return {
 		read: fs.readFileBuffer?.bind(fs),
 		mkdir: fs.mkdir?.bind(fs),
 		remove: rm && ((path) => rm.call(fs, path, { recursive: true })),
-		write: fs.writeFile?.bind(fs),
+		write:
+			writeFile &&
+			(async (path, content) => {
+				// just-bash before 3.6.5 turns a folder into the file and orphans what is in it
+				const found = await fs.stat(path).catch(() => undefined);
+				if (found?.isDirectory) throw new Error(`Is a directory: ${path}`);
+				await writeFile.call(fs, path, content);
+			}),
 		// mv replaces an existing target, the contract says reject
 		move:
 			exists && mv
 				? async (from, to) => {
-						if (await exists.call(fs, to)) throw new Error(`Already exists: ${to}`);
+						// the listing too: exists() follows a link, so it misses one whose target is gone
+						const siblings = await fs.readdir(parentPath(to)).catch((): string[] => []);
+						if (siblings.includes(to.slice(to.lastIndexOf('/') + 1)) || (await exists.call(fs, to)))
+							throw new Error(`Already exists: ${to}`);
 						await mv.call(fs, from, to);
 					}
 				: undefined,

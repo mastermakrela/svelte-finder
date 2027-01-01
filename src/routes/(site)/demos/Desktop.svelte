@@ -214,8 +214,10 @@ every pane load in the browser, the editor only once its window first shows.
 						onclick={() => {
 							menuOpen = false;
 							disk?.reset();
-						}}>Reset filesystem</button
+						}}
 					>
+						Reset filesystem
+					</button>
 				</li>
 				<li>
 					<a class={ITEM} href="#install" onclick={() => (menuOpen = false)}>Documentation</a>
@@ -236,9 +238,9 @@ every pane load in the browser, the editor only once its window first shows.
 				>
 					<span>{w.kind}</span>
 					{#if w.kind === 'Finder'}
-						<span class="truncate font-mono text-[11.5px] text-muted-foreground"
-							>{w.path === HOME ? '~' : w.path.slice(w.path.lastIndexOf('/') + 1)}</span
-						>
+						<span class="truncate font-mono text-[11.5px] text-muted-foreground">
+							{w.path === HOME ? '~' : w.path.slice(w.path.lastIndexOf('/') + 1)}
+						</span>
 					{/if}
 				</button>
 			{/each}

@@ -61,3 +61,18 @@ export function parentPath(path: string): string {
 	const i = path.lastIndexOf('/');
 	return i <= 0 ? '/' : path.slice(0, i);
 }
+
+/** `path` as the contract has it: absolute, no empty, `.` or `..` segments, no trailing slash. */
+export function cleanPath(path: string): string {
+	const out: string[] = [];
+	for (const name of path.split('/')) {
+		if (name === '..') out.pop();
+		else if (name && name !== '.') out.push(name);
+	}
+	return `/${out.join('/')}`;
+}
+
+/** Whether `path` is `folder` or somewhere below it. */
+export function isWithin(path: string, folder: string): boolean {
+	return path === folder || path.startsWith(folder === '/' ? '/' : `${folder}/`);
+}

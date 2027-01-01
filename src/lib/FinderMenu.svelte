@@ -75,7 +75,7 @@
 >
 	{#each groups as group, g (g)}
 		{#if g > 0}<div role="separator" class="rule"></div>{/if}
-		{#each group as item (item.label)}
+		{#each group as item, i (i)}
 			<button
 				type="button"
 				role="menuitem"

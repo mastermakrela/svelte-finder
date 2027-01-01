@@ -33,8 +33,10 @@ A one-line terminal: example commands, the last command's output and a prompt.
 			<button
 				type="button"
 				class="bg-muted px-2 py-0.5 text-left font-mono text-[12px] text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-				onclick={() => submit(example)}>{example}</button
+				onclick={() => submit(example)}
 			>
+				{example}
+			</button>
 		{/each}
 	</div>
 	<pre

@@ -11,7 +11,9 @@ export default defineConfig({
 			compilerOptions: {
 				// Force runes mode for the project, except for libraries. Can be removed in svelte 6.
 				runes: ({ filename }) =>
-					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
+					filename.split(/[/\\]/).includes('node_modules') ? undefined : true,
+				// its replacement, declaration tags, needs svelte 5.56 and the library supports 5.40
+				warningFilter: (warning) => warning.code !== 'const_tag_deprecated'
 			},
 
 			// Every route is prerendered (see src/routes/+layout.ts), so no SPA fallback.

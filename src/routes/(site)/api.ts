@@ -101,7 +101,7 @@ export const API: {
 			[
 				'group',
 				"'modified' | null (default null)",
-				"List view: puts the open folder's entries under Finder's date headings (Today, Yesterday, Previous 7 Days, Previous 30 Days, this year's months, then years), sorted as usual inside each. Search results stay ungrouped. Needs Temporal: in a browser without it (Safari today) the list stays flat."
+				"List view: puts the open folder's entries under Finder's date headings (Today, Yesterday, Previous 7 Days, Previous 30 Days, this year's months, then years), sorted as usual inside each. Search results stay ungrouped. Needs Temporal (Safari has it from 27.3): in a browser without it the list stays flat."
 			],
 			[
 				'preview',
@@ -178,7 +178,7 @@ export const API: {
 			],
 			[
 				'withChangeFeed(fs)',
-				'(fs: FinderFS<E>) => FinderFS<E> & { notify() }',
+				'(fs: FinderFS<E>) => FinderFS<E> & { watch(), notify() }',
 				'Adds watch to a backend without change events: call notify() after you change something and every Finder on it lists again. Events of an existing watch still arrive; a move, mkdir, remove or write through it notifies by itself.'
 			]
 		]

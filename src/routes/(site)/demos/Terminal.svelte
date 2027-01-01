@@ -41,7 +41,7 @@ behind a copy of its first screen; on page load it would steal focus and scroll 
 		aria-label="Terminal"
 		onReady={async (term) => {
 			await shell.attach((data) => term.write(data));
-			// shortcut: BashShell always builds its own Bash (no option in @wterm/just-bash 0.5.9), so we
+			// shortcut: BashShell always builds its own Bash (no option in @wterm/just-bash 0.6.1), so we
 			// swap its private instance for the shared one; upgrade once ShellOptions accepts a Bash or fs.
 			Object.assign(shell, { _bash: disk.bash });
 		}}
@@ -58,12 +58,14 @@ behind a copy of its first screen; on page load it would steal focus and scroll 
 		aria-label="Start the terminal"
 		onclick={() => (started = true)}
 	>
-		<span
-			><span class="text-muted-foreground">{GREETING.join('\n')}</span><span
-				class="font-bold text-accent">~</span
+		<span>
+			<span class="text-muted-foreground">{GREETING.join('\n')}</span><span
+				class="font-bold text-accent"
 			>
-			$ <span class="cursor">&nbsp;</span></span
-		>
+				~
+			</span>
+			$ <span class="cursor">&nbsp;</span>
+		</span>
 	</button>
 {/if}
 

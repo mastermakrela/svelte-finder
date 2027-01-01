@@ -17,8 +17,10 @@ type Node = { content: string | Uint8Array | null; modified: number };
 
 const encoder = new TextEncoder();
 
-/** In-memory FinderFS for demos and tests. */
-/** `modified` dates the seeded entries (milliseconds), e.g. to give date grouping something to show. */
+/**
+ * In-memory FinderFS for demos and tests. `modified` dates the seeded entries (milliseconds), e.g. to
+ * give date grouping something to show.
+ */
 export function memoryFS(
 	tree: MemoryTree,
 	{ modified }: { modified?: (path: string) => number } = {}

@@ -7,7 +7,7 @@ import type { FinderEntry, FinderFS } from '../fs.js';
  */
 export function withChangeFeed<E extends FinderEntry>(
 	fs: FinderFS<E>
-): FinderFS<E> & { notify(): void } {
+): FinderFS<E> & Required<Pick<FinderFS<E>, 'watch'>> & { notify(): void } {
 	const listeners = new Set<() => void>();
 	const notify = () => {
 		for (const listener of [...listeners]) listener();
@@ -15,8 +15,12 @@ export function withChangeFeed<E extends FinderEntry>(
 	const notifying = <A extends unknown[]>(op: ((...args: A) => unknown) | undefined) =>
 		op &&
 		(async (...args: A) => {
-			await op.apply(fs, args);
-			notify();
+			try {
+				await op.apply(fs, args);
+			} finally {
+				// a failed change may have done part of its work
+				notify();
+			}
 		});
 	return {
 		list: fs.list.bind(fs),

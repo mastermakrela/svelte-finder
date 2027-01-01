@@ -11,7 +11,7 @@
 		name: 'svelte-finder-demo',
 		initialFiles: {
 			'README.md': '# Workspace\n\nDouble-click a file in the Finder to open it here.\n',
-			'src/main.ts': "import { greet } from './greet';\n\nconsole.log(greet('Finder'));\n",
+			'src/main.ts': "import { greet } from './greet.ts';\n\nconsole.log(greet('Finder'));\n",
 			'src/greet.ts': 'export const greet = (name: string) => `Hello, ${name}!`;\n',
 			'styles/app.css': 'body {\n\tmargin: 0;\n\tfont-family: system-ui, sans-serif;\n}\n'
 		},
