@@ -75,7 +75,7 @@
 		"eslint-plugin-svelte": "^3.24.1",
 		"globals": "^17.15.1",
 		"just-bash": "^3.6.5",
-		"modern-monaco": "^0.5.0",
+		"modern-monaco": "^0.5.1",
 		"modern-monaco-svelte": "^0.5.0",
 		"phosphor-svelte": "^3.1.1",
 		"playwright": "1.66.1",

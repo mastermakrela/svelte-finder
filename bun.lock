@@ -24,7 +24,7 @@
         "eslint-plugin-svelte": "^3.24.1",
         "globals": "^17.15.1",
         "just-bash": "^3.6.5",
-        "modern-monaco": "^0.5.0",
+        "modern-monaco": "^0.5.1",
         "modern-monaco-svelte": "^0.5.0",
         "phosphor-svelte": "^3.1.1",
         "playwright": "1.66.1",
@@ -568,7 +568,7 @@
 
     "mkdirp-classic": ["mkdirp-classic@0.5.3", "", {}, "sha512-gKLcREMhtuZRwRAfqP3RFW+TK4JqApVBtOIftVgjuABpAtpxhPGaDcfvbhNvD0B8iD1oUr/txX35NjcaY6Ns/A=="],
 
-    "modern-monaco": ["modern-monaco@0.5.0", "", { "peerDependencies": { "typescript": ">= 6.0.0" } }, "sha512-64SwpjuFPsLNYg4xU0s4PyOzl8icCUFUQPxz+vkkR2lboMAx3Bn1yow+KstfcWFX0dWUUP2LgemUzES2D6FHwA=="],
+    "modern-monaco": ["modern-monaco@0.5.1", "", { "peerDependencies": { "typescript": "^6.0.0" } }, "sha512-kXs9NhiIcDRUxwwdiEjDiCKJ6v8wNLtz5/Y+jub9LE8m1o10sL3YK1KFwrsaH6o90c6kYOkLMX+MV4fzbGJHig=="],
 
     "modern-monaco-svelte": ["modern-monaco-svelte@0.5.0", "", { "peerDependencies": { "modern-monaco": ">=0.3.8", "svelte": "^5.0.0" } }, "sha512-lc7BOXvsBWmi1hKSrMLwEVup2S28RXslWRkkENT6THCUiUP/QahyEXn3D/FlrcZ8qoAMT312nb/pTSqdJSL68g=="],
 
